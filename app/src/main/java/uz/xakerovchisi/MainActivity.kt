@@ -77,7 +77,19 @@ class MainActivity : Activity() {
     private var lkResult: VtOutcome.Found? = null
     private var lkError: String? = null
 
-    private val refresher = Runnable { if (current == 0) show(0) }
+    private val refresher = Runnable {
+        if (current == 0) {
+            // 3 soniyada bir avtomatik yangilanadi (yangi hujum urinishlarini ko'rsatish uchun),
+            // lekin bu butun ro'yxatni qayta quradi — shuning uchun foydalanuvchi pastga
+            // tushirgan bo'lsa, o'sha joyni saqlab, keyin qaytarib qo'yamiz (aks holda har 3
+            // soniyada tepaga "sakrab" ketaveradi).
+            val oldScroll = content.getChildAt(0) as? ScrollView
+            val y = oldScroll?.scrollY ?: 0
+            show(0)
+            val newScroll = content.getChildAt(0) as? ScrollView
+            newScroll?.post { newScroll.scrollTo(0, y) }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
