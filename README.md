@@ -17,7 +17,8 @@ Android himoya ilovasi: telefon yordamida xakerlarni va shubhali faoliyatni aniq
   beriladi (Jurnal va sozlangan bo'lsa Telegram orqali, har bir ilova uchun bir marta). Bu uchinchi
   shaxsni ANIQLAMAYDI va tarmoq/operator darajasidagi tinglovni ko'rsata olmaydi (bu texnik jihatdan
   telefondan aniqlab bo'lmaydi) — faqat telefondagi ilovalar ruxsatlarini tekshiradi va shubhali
-  ilovani ko'rsatadi.
+  ilovani ko'rsatadi. Shuningdek, telefon biror ilova orqali "Qurilma egasi" (Device Owner —
+  korporativ/tashkilot nazorati rejimi) holatida ekanini ham aniqlab, alohida ogohlantiradi.
 - **APK:** biror kimdir yuborgan APK yoki boshqa faylni VirusTotal (60+ antivirus) orqali tekshiradi.
   Faylni ilova ichidan tanlash mumkin, yoki boshqa ilovadan (Telegram, fayl menejeri) to'g'ridan-to'g'ri
   "Ulashish" orqali yuborish mumkin. Bepul VirusTotal API kalit kerak (virustotal.com > Profil > API Key).

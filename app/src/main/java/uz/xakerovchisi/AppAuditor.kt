@@ -17,6 +17,9 @@ data class AppRisk(
     val spyWarning: Boolean = false
 )
 
+/** Telefon "Qurilma egasi" (Device Owner) rejimida, ya'ni tashkilot tomonidan to'liq boshqarilayotganini bildiradi. */
+data class DeviceControl(val isDeviceOwner: Boolean, val ownerLabel: String?, val ownerPkg: String?)
+
 /** O'rnatilgan ilovalarni xavfli sozlamalar va ruxsatlar bo'yicha tekshiradi. */
 object AppAuditor {
 
@@ -50,14 +53,49 @@ object AppAuditor {
         null
     }
 
+    /**
+     * Telefon biror ilova tomonidan "Qurilma egasi" (Device Owner) sifatida boshqarilayotganini
+     * tekshiradi — bu oddiy "qurilma administratori"dan FARQLI, ancha kuchliroq rejim: odatda
+     * korporativ/tashkilot tomonidan boshqariladigan telefonlarda ishlatiladi va ilovalarni
+     * o'rnatish/o'chirish, tarmoq sozlamalari, ba'zan joylashuv kabi narsalarni markazdan
+     * boshqarish imkonini beradi. Buning borligi — telefon tashkilot nazoratida ekanining eng
+     * ishonchli belgisi (lekin BU ham suhbat tinglash yoki SMS o'qishni to'g'ridan-to'g'ri
+     * isbotlamaydi — faqat "telefon kimningdir markaziy boshqaruvida" degan haqiqatni ko'rsatadi).
+     */
+    @Suppress("DEPRECATION")
+    fun deviceControl(ctx: Context): DeviceControl {
+        return try {
+            val pm = ctx.packageManager
+            val dpm = ctx.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
+            val admins = dpm.activeAdmins?.map { it.packageName } ?: emptyList()
+            for (pkg in admins) {
+                if (dpm.isDeviceOwnerApp(pkg)) {
+                    val label = try {
+                        pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
+                    } catch (e: Exception) {
+                        pkg
+                    }
+                    return DeviceControl(true, label, pkg)
+                }
+            }
+            DeviceControl(false, null, null)
+        } catch (e: Exception) {
+            DeviceControl(false, null, null)
+        }
+    }
+
     @Suppress("DEPRECATION")
     fun scan(ctx: Context): List<AppRisk> {
         val pm = ctx.packageManager
         val a11y = enabledPkgs(ctx, "enabled_accessibility_services")
         val listeners = enabledPkgs(ctx, "enabled_notification_listeners")
+        val dpm = try {
+            ctx.getSystemService(Context.DEVICE_POLICY_SERVICE) as? DevicePolicyManager
+        } catch (e: Exception) {
+            null
+        }
         val admins: Set<String> = try {
-            val dpm = ctx.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
-            dpm.activeAdmins?.map { it.packageName }?.toSet() ?: emptySet()
+            dpm?.activeAdmins?.map { it.packageName }?.toSet() ?: emptySet()
         } catch (e: Exception) {
             emptySet()
         }
@@ -92,8 +130,14 @@ object AppAuditor {
                 reasons.add("Bildirishnomalarni o'qiy oladi (SMS kodlarini ko'rishi mumkin)")
             }
             if (pkg in admins) {
-                score += 3
-                reasons.add("Qurilma administratori (o'chirish qiyin bo'ladi)")
+                val isOwner = try { dpm?.isDeviceOwnerApp(pkg) == true } catch (e: Exception) { false }
+                if (isOwner) {
+                    score += 6
+                    reasons.add("⛔ QURILMA EGASI (Device Owner) — telefon to'liq markazdan boshqariladi")
+                } else {
+                    score += 3
+                    reasons.add("Qurilma administratori (o'chirish qiyin bo'ladi)")
+                }
             }
             val smsAccess = "android.permission.READ_SMS" in granted || "android.permission.RECEIVE_SMS" in granted
             if (smsAccess) {

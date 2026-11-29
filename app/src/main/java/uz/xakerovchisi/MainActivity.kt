@@ -506,6 +506,24 @@ class MainActivity : Activity() {
 
     private fun tabApps(): View {
         val items = ArrayList<View>()
+        val dc = try { AppAuditor.deviceControl(this) } catch (e: Exception) { null }
+        if (dc?.isDeviceOwner == true) {
+            items.add(
+                card(
+                    tv("⛔ Telefon to'liq markazdan boshqarilmoqda", 15f, RED, true),
+                    tv(
+                        "\"${dc.ownerLabel}\" ilovasi bu telefonda \"Qurilma egasi\" (Device Owner) huquqiga ega " +
+                            "— bu oddiy ilova ruxsatidan kuchliroq: telefonni tashkilot markazdan boshqarishi " +
+                            "mumkinligini bildiradi (masalan, ilovalarni majburan o'rnatish/o'chirish, ba'zi " +
+                            "sozlamalarni cheklash). Diqqat: bu yolg'iz o'zi suhbat tinglash yoki SMS o'qishni " +
+                            "ISBOTLAMAYDI — faqat telefon kimningdir markaziy nazoratida ekanini ko'rsatadi. " +
+                            "Agar bu kutilmagan bo'lsa (masalan, shaxsiy telefon, tashkilot bermagan bo'lsa), " +
+                            "\"${dc.ownerPkg}\" nima ekanini tekshiring.",
+                        12f, MUTED
+                    )
+                )
+            )
+        }
         items.add(btn(if (auditing) "Tekshirilmoqda..." else "Ilovalarni tekshirish") { startAudit() })
         val r = lastApps
         if (r == null) {
@@ -587,6 +605,11 @@ class MainActivity : Activity() {
                 EventLog.add(this, "Ilova auditi", 1, "${res.size} ta shubhali ilova")
             }
             notifyNewSpySuspects(res.filter { it.spyWarning })
+            try {
+                val dc = AppAuditor.deviceControl(this)
+                if (dc.isDeviceOwner) notifyDeviceOwner(dc)
+            } catch (e: Exception) {
+            }
             runOnUiThread {
                 lastApps = res
                 auditing = false
@@ -617,6 +640,21 @@ class MainActivity : Activity() {
             already.add(a.pkg)
         }
         prefs.edit().putStringSet("spy_alerted_pkgs", already).apply()
+    }
+
+    /** Telefon "Qurilma egasi" rejimida ekanini bir marta (har o'rnatilgan boshqaruvchi ilova uchun) ogohlantiradi. */
+    private fun notifyDeviceOwner(dc: uz.xakerovchisi.DeviceControl) {
+        val pkg = dc.ownerPkg ?: return
+        val prefs = getSharedPreferences("settings", MODE_PRIVATE)
+        val already = HashSet(prefs.getStringSet("owner_alerted_pkgs", emptySet()) ?: emptySet())
+        if (pkg in already) return
+        Alerts.raise(
+            this, "Qurilma nazorati", 3,
+            "⛔ Telefoningiz \"${dc.ownerLabel}\" ilovasi orqali \"Qurilma egasi\" (Device Owner) rejimida " +
+                "markazdan boshqarilmoqda. Agar bu kutilmagan bo'lsa, \"Ilovalar\" bo'limini tekshiring."
+        )
+        already.add(pkg)
+        prefs.edit().putStringSet("owner_alerted_pkgs", already).apply()
     }
 
     // ---------------------------------------------------------------- APK tekshirish (VirusTotal)
