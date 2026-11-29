@@ -510,6 +510,24 @@ class MainActivity : Activity() {
         } else if (r.isEmpty()) {
             items.add(card(tv("Shubhali ilova topilmadi.", 15f, GREEN, true)))
         } else {
+            val spySuspects = r.filter { it.spyWarning }
+            if (spySuspects.isNotEmpty()) {
+                items.add(
+                    card(
+                        tv("⚠️ Suhbat/SMS kuzatuvi xavfi", 15f, RED, true),
+                        tv(
+                            "${spySuspects.size} ta ilova mikrofon, qo'ng'iroq yoki SMS ma'lumotlariga kira oladi " +
+                                "va shu bilan birga yashirin yoki ishonchsiz tarzda o'rnatilgan — bu ularni " +
+                                "suhbatlar yoki xabarlarni kuzatish uchun ishlatilishi mumkinligini bildiradi. " +
+                                "Diqqat: bu uchinchi shaxsni ANIQLAMAYDI va tarmoq/operator darajasidagi " +
+                                "tinglovni ko'rsatmaydi — faqat telefondagi ilovalar ruxsatlarini tekshiradi. " +
+                                "O'zingiz o'rnatmagan yoki tanimaydigan ilova bo'lsa, pastdagi ro'yxatdan uni " +
+                                "o'chirib tashlashni ko'rib chiqing.",
+                            12f, MUTED
+                        )
+                    )
+                )
+            }
             items.add(tv("Shubhali ilovalar: ${r.size}", 16f, TEXT, true))
             for (a in r) items.add(appRow(a))
         }
@@ -522,8 +540,9 @@ class MainActivity : Activity() {
             a.score >= 3 -> AMBER
             else -> MUTED
         }
+        val title = if (a.spyWarning) "🎙 ${a.label}  (xavf: ${a.score})" else "${a.label}  (xavf: ${a.score})"
         val c = card(
-            tv("${a.label}  (xavf: ${a.score})", 15f, col, true),
+            tv(title, 15f, if (a.spyWarning) RED else col, true),
             tv(a.reasons.joinToString("\n• ", "• "), 13f, TEXT),
             tv(a.pkg, 11f, MUTED)
         )
@@ -555,12 +574,37 @@ class MainActivity : Activity() {
             } else {
                 EventLog.add(this, "Ilova auditi", 1, "${res.size} ta shubhali ilova")
             }
+            notifyNewSpySuspects(res.filter { it.spyWarning })
             runOnUiThread {
                 lastApps = res
                 auditing = false
                 if (current == 2) show(2)
             }
         }
+    }
+
+    /**
+     * Mikrofon/qo'ng'iroq/SMS ma'lumotlariga kira oladigan va shubhali (yashirin/ishonchsiz) ilova
+     * topilsa, haqiqiy ogohlantirish yuboradi (Jurnal + sozlangan bo'lsa Telegram). Bir xil ilova
+     * uchun faqat BIR MARTA yuboriladi (keyingi tekshiruvlarda qayta-qayta xabar bermaslik uchun) —
+     * lekin ilova hali ham "Ilovalar" ro'yxatida qizil rang bilan ko'rinib turadi.
+     */
+    private fun notifyNewSpySuspects(suspects: List<AppRisk>) {
+        if (suspects.isEmpty()) return
+        val prefs = getSharedPreferences("settings", MODE_PRIVATE)
+        val already = HashSet(prefs.getStringSet("spy_alerted_pkgs", emptySet()) ?: emptySet())
+        val fresh = suspects.filter { it.pkg !in already }
+        if (fresh.isEmpty()) return
+        for (a in fresh) {
+            Alerts.raise(
+                this, "Josuslik xavfi", 3,
+                "⚠️ \"${a.label}\" ilovasi mikrofon, qo'ng'iroq yoki SMS ma'lumotlariga kira oladi va " +
+                    "yashiringan/ishonchsiz manbadan o'rnatilgan — suhbatlaringiz yoki xabarlaringiz " +
+                    "kuzatilayotgan bo'lishi mumkin. \"Ilovalar\" bo'limidan tekshiring."
+            )
+            already.add(a.pkg)
+        }
+        prefs.edit().putStringSet("spy_alerted_pkgs", already).apply()
     }
 
     // ---------------------------------------------------------------- APK tekshirish (VirusTotal)
@@ -1163,11 +1207,14 @@ class MainActivity : Activity() {
         val autoBlock = DnsBlocklist.autoBlockEnabled(this)
         items.add(
             card(
-                tv("Shubhali domenlarni avtomatik bloklash", 14f, TEXT, true),
+                tv("VirusTotal tasdiqlagan xavfni avtomatik bloklash", 14f, TEXT, true),
                 tv(
-                    "Yoqilgan bo'lsa, qizil (shubhali) deb aniqlangan domenlar so'ramasdan ro'yxatga " +
-                        "qo'shilib, darhol bloklanadi. O'chirilgan bo'lsa, faqat ogohlantirish beriladi, " +
-                        "bloklash siz qo'lda qo'shgan domenlar uchungina ishlaydi.",
+                    "G'alati ko'rinadigan domen uchrasa, dastur uni darhol bloklamaydi — avval \"APK\" " +
+                        "bo'limida sozlangan VirusTotal kaliti orqali tekshiradi (fon rejimida, internetga " +
+                        "xalaqit bermasdan). Faqat VirusTotal xavfli deb tasdiqlasa (kamida 2 ta antivirus), " +
+                        "shu yerda yoqilgan bo'lsa, avtomatik bloklanadi. Shunchaki g'alati nom uchun " +
+                        "bloklanmaydi — bu o'zingiz qurgan loyihalaringizning oddiy domenlarini xato " +
+                        "bloklab qo'ymaslik uchun.",
                     12f, MUTED
                 )
             )

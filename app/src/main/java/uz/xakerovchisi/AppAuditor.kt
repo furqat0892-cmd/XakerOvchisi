@@ -8,7 +8,14 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.Settings
 
-data class AppRisk(val label: String, val pkg: String, val score: Int, val reasons: List<String>)
+data class AppRisk(
+    val label: String,
+    val pkg: String,
+    val score: Int,
+    val reasons: List<String>,
+    /** Mikrofon/qo'ng'iroq/SMS orqali odamni "josuslab" kuzatish xavfi borligini bildiradi. */
+    val spyWarning: Boolean = false
+)
 
 /** O'rnatilgan ilovalarni xavfli sozlamalar va ruxsatlar bo'yicha tekshiradi. */
 object AppAuditor {
@@ -88,9 +95,22 @@ object AppAuditor {
                 score += 3
                 reasons.add("Qurilma administratori (o'chirish qiyin bo'ladi)")
             }
-            if ("android.permission.READ_SMS" in granted || "android.permission.RECEIVE_SMS" in granted) {
+            val smsAccess = "android.permission.READ_SMS" in granted || "android.permission.RECEIVE_SMS" in granted
+            if (smsAccess) {
                 score += 3
                 reasons.add("SMS o'qish ruxsati berilgan")
+            }
+            val micAccess = "android.permission.RECORD_AUDIO" in granted
+            if (micAccess) {
+                score += 2
+                reasons.add("Mikrofondan foydalanish ruxsati bor (suhbatlarni yozib olishi mumkin)")
+            }
+            val callAccess = "android.permission.READ_CALL_LOG" in granted ||
+                "android.permission.PROCESS_OUTGOING_CALLS" in granted ||
+                "android.permission.READ_PHONE_STATE" in granted
+            if (callAccess) {
+                score += 2
+                reasons.add("Qo'ng'iroqlar tarixi yoki holatini kuzata oladi")
             }
             if ("android.permission.SYSTEM_ALERT_WINDOW" in asked) {
                 score += 1
@@ -107,19 +127,29 @@ object AppAuditor {
                 score += 1
                 reasons.add("Kamera, mikrofon va aniq joylashuv ruxsatlari berilgan")
             }
-            if (pm.getLaunchIntentForPackage(pkg) == null) {
+            val hiddenIcon = pm.getLaunchIntentForPackage(pkg) == null
+            if (hiddenIcon) {
                 score += 2
                 reasons.add("Ekranda ikonkasi yo'q (yashirin ilova)")
             }
+            var untrustedSource = false
             if (score > 0) {
                 val inst = installer(pm, pkg)
                 if (inst == null || inst !in trustedStores) {
+                    untrustedSource = true
                     score += 1
                     reasons.add("Rasmiy do'kondan tashqari o'rnatilgan")
                 }
             }
+            // Mikrofon/qo'ng'iroq/SMS'ga kirish o'zi bilan hali josuslik emas (ko'p qonuniy ilova
+            // shu ruxsatlarni so'raydi) — lekin shu bilan birga yashirin yoki ishonchsiz manbadan
+            // o'rnatilgan, yoki maxsus imkoniyat/qurilma admin huquqiga ega bo'lsa, odamni haqiqatan
+            // "josuslab" kuzatish xavfi real bo'ladi. Shuning uchun ogohlantirish faqat shunday
+            // birikma topilganda beriladi — yolg'iz ruxsat uchun EMAS.
+            val suspiciousContext = hiddenIcon || untrustedSource || pkg in a11y || pkg in admins || pkg in listeners
+            val spyWarning = (micAccess || callAccess || smsAccess) && suspiciousContext
             if (score >= 2) {
-                out.add(AppRisk(pm.getApplicationLabel(ai).toString(), pkg, score, reasons))
+                out.add(AppRisk(pm.getApplicationLabel(ai).toString(), pkg, score, reasons, spyWarning))
             }
         }
         return out.sortedByDescending { it.score }

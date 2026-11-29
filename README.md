@@ -12,6 +12,12 @@ Android himoya ilovasi: telefon yordamida xakerlarni va shubhali faoliyatni aniq
 - **Tarmoq:** Wi-Fi tarmog'idagi qurilmalarni topadi (IP, MAC manzil, ishlab chiqaruvchisi), yangi
   qurilma chiqsa ogohlantiradi.
 - **Ilovalar:** xavfli ruxsatlar, maxsus imkoniyatlar, yashirin va rasmiy do'kondan tashqari ilovalar.
+  Alohida e'tibor bilan — mikrofon, qo'ng'iroqlar tarixi yoki SMS'ga kira oladigan, va shu bilan birga
+  yashirin/ishonchsiz manbadan o'rnatilgan ilova topilsa — "suhbat/SMS kuzatuvi xavfi" ogohlantirishi
+  beriladi (Jurnal va sozlangan bo'lsa Telegram orqali, har bir ilova uchun bir marta). Bu uchinchi
+  shaxsni ANIQLAMAYDI va tarmoq/operator darajasidagi tinglovni ko'rsata olmaydi (bu texnik jihatdan
+  telefondan aniqlab bo'lmaydi) — faqat telefondagi ilovalar ruxsatlarini tekshiradi va shubhali
+  ilovani ko'rsatadi.
 - **APK:** biror kimdir yuborgan APK yoki boshqa faylni VirusTotal (60+ antivirus) orqali tekshiradi.
   Faylni ilova ichidan tanlash mumkin, yoki boshqa ilovadan (Telegram, fayl menejeri) to'g'ridan-to'g'ri
   "Ulashish" orqali yuborish mumkin. Bepul VirusTotal API kalit kerak (virustotal.com > Profil > API Key).
@@ -23,9 +29,10 @@ Android himoya ilovasi: telefon yordamida xakerlarni va shubhali faoliyatni aniq
   bloklash ro'yxatini boshqarish imkonini beradi.
 - **Chiquvchi DNS kuzatuvi (tajriba, Tuzoq bo'limida):** mobil internetda ham ishlaydi — telefon ichidagi
   biror dastur bloklash ro'yxatidagi domenga ulanishga urinsa, rad etadi va ogohlantiradi. Shubhali
-  ko'rinadigan domenlar (brend taqlidi, g'alati kengaytma, tasodifiy nom) avtomatik aniqlanib, "Hisob"
-  bo'limida sozlanadigan holda, so'ramasdan o'zi bloklanadi. Boshqa barcha trafik (veb, ilovalar)
-  odatdagidek ishlashda davom etadi.
+  ko'rinadigan domen (brend taqlidi, g'alati kengaytma, tasodifiy nom) uchrasa, avval VirusTotal orqali
+  (fon rejimida) tekshiradi va faqat xavf **tasdiqlangandan** keyin (kamida 2 ta antivirus "malicious"
+  deb belgilasa) bloklaydi — shunchaki g'alati nom uchun bloklamaydi. Boshqa barcha trafik odatdagidek
+  ishlashda davom etadi.
 - **Jurnal:** barcha hodisalar, Telegram ogohlantirish sozlamasi, va hodisalarni PDF hisobot qilib
   saqlash/ulashish.
 
