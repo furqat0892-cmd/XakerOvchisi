@@ -32,6 +32,30 @@ object AppAuditor {
         "com.amazon.venezia"
     )
 
+    // Keng tanilgan xabar almashish/qo'ng'iroq ilovalari — bularda mikrofon, qo'ng'iroq holati
+    // kabi ruxsatlar ILOVANING ASOSIY VAZIFASI (ovozli xabar, VoIP qo'ng'iroq va h.k.), josuslik
+    // belgisi emas. Ko'p foydalanuvchi bunday ilovalarni rasmiy do'kondan tashqari (masalan,
+    // ishlab chiqaruvchining o'z saytidan) ham o'rnatadi — bu holat ularni "shubhali" qilib
+    // ko'rsatmasligi kerak.
+    private val knownCommsApps = setOf(
+        "org.telegram.messenger",
+        "org.telegram.messenger.web",
+        "org.telegram.plus",
+        "org.thunderdog.challegram",
+        "com.whatsapp",
+        "com.whatsapp.w4b",
+        "com.viber.voip",
+        "org.thoughtcrime.securesms", // Signal
+        "com.facebook.orca", // Messenger
+        "com.google.android.apps.tachyon", // Google Duo
+        "com.google.android.apps.meetings",
+        "us.zoom.videomeetings",
+        "com.discord",
+        "com.skype.raider",
+        "com.microsoft.teams",
+        "com.imo.android.imoim"
+    )
+
     private fun enabledPkgs(ctx: Context, key: String): Set<String> {
         val s: String? = try {
             Settings.Secure.getString(ctx.contentResolver, key)
@@ -176,10 +200,11 @@ object AppAuditor {
                 score += 2
                 reasons.add("Ekranda ikonkasi yo'q (yashirin ilova)")
             }
+            val knownComms = pkg in knownCommsApps
             var untrustedSource = false
             if (score > 0) {
                 val inst = installer(pm, pkg)
-                if (inst == null || inst !in trustedStores) {
+                if ((inst == null || inst !in trustedStores) && !knownComms) {
                     untrustedSource = true
                     score += 1
                     reasons.add("Rasmiy do'kondan tashqari o'rnatilgan")
@@ -189,9 +214,11 @@ object AppAuditor {
             // shu ruxsatlarni so'raydi) — lekin shu bilan birga yashirin yoki ishonchsiz manbadan
             // o'rnatilgan, yoki maxsus imkoniyat/qurilma admin huquqiga ega bo'lsa, odamni haqiqatan
             // "josuslab" kuzatish xavfi real bo'ladi. Shuning uchun ogohlantirish faqat shunday
-            // birikma topilganda beriladi — yolg'iz ruxsat uchun EMAS.
+            // birikma topilganda beriladi — yolg'iz ruxsat uchun EMAS. Telegram/WhatsApp kabi keng
+            // tanilgan xabar/qo'ng'iroq ilovalari uchun esa bu ogohlantirish umuman berilmaydi —
+            // ularda mikrofon/qo'ng'iroq ruxsati ilovaning o'zi uchun tabiiy.
             val suspiciousContext = hiddenIcon || untrustedSource || pkg in a11y || pkg in admins || pkg in listeners
-            val spyWarning = (micAccess || callAccess || smsAccess) && suspiciousContext
+            val spyWarning = !knownComms && (micAccess || callAccess || smsAccess) && suspiciousContext
             if (score >= 2) {
                 out.add(AppRisk(pm.getApplicationLabel(ai).toString(), pkg, score, reasons, spyWarning))
             }
