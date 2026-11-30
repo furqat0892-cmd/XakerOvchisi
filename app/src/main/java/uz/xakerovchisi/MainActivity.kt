@@ -11,6 +11,7 @@ import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.net.ConnectivityManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -61,6 +62,10 @@ class MainActivity : Activity() {
     private var checkingAccount = false
     private var lastBreachEmail: String? = null
     private var lastBreachResult: String? = null
+    private var cryptoPass: String? = null
+    private var cryptoText: String? = null
+    private var cryptoResult: String? = null
+    private var cryptoResultIsError = false
     private val VPN_REQUEST_CODE = 99
     private var lastLog: List<Finding>? = null
     private var vtBusy = false
@@ -116,7 +121,7 @@ class MainActivity : Activity() {
         bar.setBackgroundColor(CARD)
         val names = listOf(
             "🕸 Tuzoq", "📶 Tarmoq", "📱 Ilovalar",
-            "🛡 APK", "🔗 Havola", "📄 Log", "🧠 Hisob", "📋 Jurnal"
+            "🛡 APK", "🔗 Havola", "📄 Log", "🧠 Hisob", "📋 Jurnal", "🔒 Shifr"
         )
         tabButtons = names.mapIndexed { i, n ->
             val b = Button(this)
@@ -289,7 +294,8 @@ class MainActivity : Activity() {
                 4 -> tabHavola()
                 5 -> tabLog()
                 6 -> tabAccount()
-                else -> tabJournal()
+                7 -> tabJournal()
+                else -> tabCrypto()
             }
         )
         updateStatusLine()
@@ -410,8 +416,33 @@ class MainActivity : Activity() {
     private fun trusted(): Set<String> =
         getSharedPreferences("settings", MODE_PRIVATE).getStringSet("trusted", emptySet()) ?: emptySet()
 
+    private fun otherVpnActive(): Boolean {
+        if (DnsVpnService.running) return false // bu — o'zimizning DNS kuzatuvimiz, begona emas
+        return try {
+            val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+            val caps = cm.getNetworkCapabilities(cm.activeNetwork)
+            caps?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN) == true
+        } catch (e: Exception) {
+            false
+        }
+    }
+
     private fun tabNet(): View {
         val items = ArrayList<View>()
+        if (otherVpnActive()) {
+            items.add(
+                card(
+                    tv("🔌 Hozir VPN orqali ulangansiz", 14f, AMBER, true),
+                    tv(
+                        "Telefoningiz hozir VPN orqali internetga ulangan (bizning DNS kuzatuvimiz emas, " +
+                            "boshqa bir VPN). Agar buni o'zingiz sozlamagan bo'lsangiz — bu orqali tarmoq " +
+                            "trafigingiz boshqa bir server (masalan, tashkilot serveri) orqali o'tishi mumkin. " +
+                            "Agar shaxsiy VPN ilovangiz (masalan, xavfsizlik uchun) bo'lsa — bu oddiy holat.",
+                        12f, MUTED
+                    )
+                )
+            )
+        }
         items.add(btn(if (scanning) "Skanerlanmoqda..." else "Tarmoqni skanerlash") { startScan() })
         val found = lastScan
         if (found == null) {
@@ -520,6 +551,33 @@ class MainActivity : Activity() {
                             "Agar bu kutilmagan bo'lsa (masalan, shaxsiy telefon, tashkilot bermagan bo'lsa), " +
                             "\"${dc.ownerPkg}\" nima ekanini tekshiring.",
                         12f, MUTED
+                    )
+                )
+            )
+        }
+        if (dc?.isProfileOwner == true && dc.isDeviceOwner != true) {
+            items.add(
+                card(
+                    tv("🏢 Ish profili boshqaruvi topildi", 15f, AMBER, true),
+                    tv(
+                        "\"${dc.profileOwnerLabel}\" ilovasi \"Profil egasi\" (Profile Owner) huquqiga ega — " +
+                            "bu odatda alohida \"ish profili\" (BYOD) orqali tashkilot faqat ish uchun ajratilgan " +
+                            "qism ustidan nazoratga ega bo'lishini bildiradi (butun telefon emas). Diqqat: bu " +
+                            "ham suhbat tinglashni isbotlamaydi.",
+                        12f, MUTED
+                    )
+                )
+            )
+        }
+        if (dc != null && dc.restrictions.isNotEmpty()) {
+            items.add(
+                card(
+                    tv("📋 Telefonga qo'yilgan aniq cheklovlar", 14f, AMBER, true),
+                    tv(dc.restrictions.joinToString("\n• ", "• "), 12f, TEXT),
+                    tv(
+                        "Bu cheklovlar Android tizimining o'zidan olingan — kim o'rnatgani (siz, tashkilot " +
+                            "yoki boshqa ilova) ko'rinmasligi mumkin, lekin ular haqiqatan faol.",
+                        11f, MUTED
                     )
                 )
             )
@@ -1330,6 +1388,127 @@ class MainActivity : Activity() {
         val ev = EventLog.all(this)
         if (ev.isEmpty()) items.add(tv("Jurnal bo'sh.", 13f, MUTED))
         for (e in ev.take(100)) items.add(eventRow(e))
+        return page(items)
+    }
+
+    // ---------------------------------------------------------------- 9. Shifrlash
+
+    private fun tabCrypto(): View {
+        val items = ArrayList<View>()
+        items.add(tv("Xabarni shifrlash", 20f, TEXT, true))
+        items.add(
+            card(
+                tv(
+                    "Oldindan ikkovlashib kelishilgan parol asosida matnni shifrlaydi (AES-256). Faqat " +
+                        "shu parolni biladigan odam deshifrlay oladi — SMS, Telegram yoki boshqa joy orqali " +
+                        "yuborsangiz ham, yo'lda ko'rgan hech kim mazmunni o'qiy olmaydi. Diqqat: bu faqat " +
+                        "xabar MAZMUNINI yashiradi — kim kimga yozgani (agar oddiy SMS orqali yuborilsa) " +
+                        "operatorga baribir ko'rinishi mumkin.",
+                    12f, MUTED
+                )
+            )
+        )
+
+        val passInput = EditText(this)
+        passInput.hint = "Maxfiy parol (ikkovlashib kelishilgan)"
+        passInput.setTextColor(TEXT)
+        passInput.setHintTextColor(MUTED)
+        passInput.background = box(GRAY, 10)
+        passInput.setPadding(dp(14), dp(12), dp(14), dp(12))
+        passInput.inputType = android.text.InputType.TYPE_CLASS_TEXT or
+            android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+        cryptoPass?.let { passInput.setText(it) }
+        val passLp = LinearLayout.LayoutParams(-1, -2)
+        passLp.setMargins(0, 0, 0, dp(10))
+        passInput.layoutParams = passLp
+        items.add(passInput)
+
+        val msgInput = EditText(this)
+        msgInput.hint = "Xabar matni (shifrlash uchun) yoki shifrlangan matn (deshifrlash uchun)"
+        msgInput.setTextColor(TEXT)
+        msgInput.setHintTextColor(MUTED)
+        msgInput.background = box(GRAY, 10)
+        msgInput.setPadding(dp(14), dp(12), dp(14), dp(12))
+        msgInput.minLines = 3
+        msgInput.gravity = android.view.Gravity.TOP
+        cryptoText?.let { msgInput.setText(it) }
+        val msgLp = LinearLayout.LayoutParams(-1, -2)
+        msgLp.setMargins(0, 0, 0, dp(10))
+        msgInput.layoutParams = msgLp
+        items.add(msgInput)
+
+        val row = LinearLayout(this)
+        row.orientation = LinearLayout.HORIZONTAL
+        val encBtn = btn("🔒 Shifrlash", GREEN) {
+            val pass = passInput.text.toString()
+            val text = msgInput.text.toString()
+            if (pass.isBlank() || text.isBlank()) {
+                toast("Parol va matnni kiriting")
+                return@btn
+            }
+            cryptoPass = pass
+            try {
+                cryptoResult = Crypto.encrypt(text, pass)
+                cryptoText = text
+                cryptoResultIsError = false
+            } catch (e: Exception) {
+                cryptoResult = "Xatolik: ${e.message}"
+                cryptoResultIsError = true
+            }
+            show(8)
+        }
+        encBtn.layoutParams = LinearLayout.LayoutParams(0, dp(48), 1f).also { it.setMargins(0, 0, dp(6), dp(10)) }
+        val decBtn = btn("🔓 Deshifrlash", GRAY) {
+            val pass = passInput.text.toString()
+            val text = msgInput.text.toString()
+            if (pass.isBlank() || text.isBlank()) {
+                toast("Parol va matnni kiriting")
+                return@btn
+            }
+            cryptoPass = pass
+            cryptoText = text
+            when (val res = Crypto.decrypt(text, pass)) {
+                is Crypto.DecryptResult.Ok -> {
+                    cryptoResult = res.text
+                    cryptoResultIsError = false
+                }
+                Crypto.DecryptResult.WrongPasswordOrCorrupted -> {
+                    cryptoResult = "Deshifrlab bo'lmadi — parol noto'g'ri yoki matn o'zgartirilgan/buzilgan."
+                    cryptoResultIsError = true
+                }
+                Crypto.DecryptResult.InvalidFormat -> {
+                    cryptoResult = "Bu \"Xaker Ovchisi\" formatidagi shifrlangan matn emasga o'xshaydi."
+                    cryptoResultIsError = true
+                }
+            }
+            show(8)
+        }
+        decBtn.layoutParams = LinearLayout.LayoutParams(0, dp(48), 1f).also { it.setMargins(dp(6), 0, 0, dp(10)) }
+        row.addView(encBtn)
+        row.addView(decBtn)
+        items.add(row)
+
+        cryptoResult?.let { res ->
+            items.add(
+                card(
+                    tv(if (cryptoResultIsError) "⚠️ Natija" else "✅ Natija", 15f, if (cryptoResultIsError) RED else GREEN, true),
+                    tv(res, 13f, TEXT)
+                )
+            )
+            if (!cryptoResultIsError) {
+                items.add(btn("Nusxalash", GRAY) { copy(res) })
+                items.add(btn("Ulashish (Telegram va h.k.)", GRAY) {
+                    try {
+                        val send = Intent(Intent.ACTION_SEND)
+                        send.type = "text/plain"
+                        send.putExtra(Intent.EXTRA_TEXT, res)
+                        startActivity(Intent.createChooser(send, "Ulashish"))
+                    } catch (e: Exception) {
+                        toast("Ulashib bo'lmadi")
+                    }
+                })
+            }
+        }
         return page(items)
     }
 

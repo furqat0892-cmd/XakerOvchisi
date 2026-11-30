@@ -10,15 +10,19 @@ Android himoya ilovasi: telefon yordamida xakerlarni va shubhali faoliyatni aniq
   cheklovidan chiqarish tugmasi bor (Xiaomi/Redmi'da fon xizmati o'chib qolmasligi uchun), va telefon
   qayta yoqilsa tuzoq avtomatik qayta ishga tushadi.
 - **Tarmoq:** Wi-Fi tarmog'idagi qurilmalarni topadi (IP, MAC manzil, ishlab chiqaruvchisi), yangi
-  qurilma chiqsa ogohlantiradi.
+  qurilma chiqsa ogohlantiradi. Telefon hozir (bizning DNS kuzatuvimizdan boshqa) VPN orqali
+  ulangan bo'lsa, shuni ham ko'rsatadi.
 - **Ilovalar:** xavfli ruxsatlar, maxsus imkoniyatlar, yashirin va rasmiy do'kondan tashqari ilovalar.
   Alohida e'tibor bilan — mikrofon, qo'ng'iroqlar tarixi yoki SMS'ga kira oladigan, va shu bilan birga
   yashirin/ishonchsiz manbadan o'rnatilgan ilova topilsa — "suhbat/SMS kuzatuvi xavfi" ogohlantirishi
   beriladi (Jurnal va sozlangan bo'lsa Telegram orqali, har bir ilova uchun bir marta). Bu uchinchi
   shaxsni ANIQLAMAYDI va tarmoq/operator darajasidagi tinglovni ko'rsata olmaydi (bu texnik jihatdan
   telefondan aniqlab bo'lmaydi) — faqat telefondagi ilovalar ruxsatlarini tekshiradi va shubhali
-  ilovani ko'rsatadi. Shuningdek, telefon biror ilova orqali "Qurilma egasi" (Device Owner —
-  korporativ/tashkilot nazorati rejimi) holatida ekanini ham aniqlab, alohida ogohlantiradi.
+  ilovani ko'rsatadi (Telegram, WhatsApp kabi tanilgan xabar/qo'ng'iroq ilovalari bundan mustasno —
+  ularda bu ruxsatlar tabiiy). Shuningdek, telefon biror ilova orqali "Qurilma egasi" (Device
+  Owner) yoki "Profil egasi" (Profile Owner, ish profili) holatida ekanini, va qurilmaga qo'yilgan
+  aniq cheklovlar ro'yxatini (masalan, VPN/Wi-Fi sozlamalarini o'zgartirish taqiqlangan) aniqlab
+  ko'rsatadi.
 - **APK:** biror kimdir yuborgan APK yoki boshqa faylni VirusTotal (60+ antivirus) orqali tekshiradi.
   Faylni ilova ichidan tanlash mumkin, yoki boshqa ilovadan (Telegram, fayl menejeri) to'g'ridan-to'g'ri
   "Ulashish" orqali yuborish mumkin. Bepul VirusTotal API kalit kerak (virustotal.com > Profil > API Key).
@@ -36,6 +40,12 @@ Android himoya ilovasi: telefon yordamida xakerlarni va shubhali faoliyatni aniq
   ishlashda davom etadi.
 - **Jurnal:** barcha hodisalar, Telegram ogohlantirish sozlamasi, va hodisalarni PDF hisobot qilib
   saqlash/ulashish.
+- **Shifr:** ikkovlashib kelishilgan parol asosida xabar matnini AES-256 bilan shifrlaydi/deshifrlaydi
+  — SMS, Telegram yoki boshqa joy orqali yuborishdan oldin. Faqat parolni biladigan tomon o'qiy oladi;
+  parol noto'g'ri yoki matn o'zgartirilgan bo'lsa, deshifrlash buni aniq xato sifatida ko'rsatadi
+  (hech qachon buzilgan matnni "to'g'ri" deb ko'rsatmaydi). Bu faqat xabar mazmunini yashiradi — kim
+  kimga yozgani (SMS orqali yuborilsa) operatorga baribir ko'rinishi mumkin; ovozli qo'ng'iroqni
+  shifrlamaydi (buning uchun Signal kabi tayyor, tekshirilgan ilovalardan foydalanish tavsiya etiladi).
 
 ## APK olish
 1. Fayllarni yangi GitHub repozitoriyga yuklang (`main` branch).
