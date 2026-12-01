@@ -30,6 +30,7 @@ class DnsVpnService : VpnService() {
 
     private var vpnInterface: ParcelFileDescriptor? = null
     private val seenDomains = java.util.Collections.synchronizedSet(HashSet<String>())
+    private val writeLock = Any()
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (running) return START_STICKY
@@ -78,13 +79,27 @@ class DnsVpnService : VpnService() {
             }
             if (len <= 0) continue
             try {
-                handlePacket(buf, len, output)
+                // MUHIM: `buf` keyingi aylanishda darhol qayta yoziladi, shuning uchun paketni
+                // fon oqimiga yuborishdan oldin albatta NUSXASINI olamiz — aks holda fon oqimi
+                // ishlayotganda asl ma'lumot ustidan yangi paket yozilib, buzilgan natija chiqadi.
+                val packet = buf.copyOfRange(0, len)
+                handlePacket(packet, output)
             } catch (e: Exception) {
             }
         }
     }
 
-    private fun handlePacket(buf: ByteArray, len: Int, output: FileOutputStream) {
+    private fun writeOutput(output: FileOutputStream, data: ByteArray) {
+        synchronized(writeLock) {
+            try {
+                output.write(data)
+            } catch (e: Exception) {
+            }
+        }
+    }
+
+    private fun handlePacket(buf: ByteArray, output: FileOutputStream) {
+        val len = buf.size
         if (len < 20) return
         val verIhl = buf[0].toInt() and 0xFF
         if (verIhl shr 4 != 4) return // faqat IPv4
@@ -105,16 +120,12 @@ class DnsVpnService : VpnService() {
             if (isNew) {
                 val suspicious = DomainHeuristic.isSuspicious(domain)
                 val alreadyBlocked = DnsBlocklist.isBlocked(applicationContext, domain)
-                if (suspicious && !alreadyBlocked && DnsBlocklist.autoBlockEnabled(applicationContext)) {
-                    DnsBlocklist.add(applicationContext, domain)
-                    EventLog.add(applicationContext, "Tarmoq", 3, "⛔ Shubhali domen avtomatik bloklandi: $domain")
-                    Alerts.raise(applicationContext, "Tarmoq", 3, "Shubhali domen avtomatik bloklandi: $domain")
-                } else if (suspicious) {
-                    EventLog.add(applicationContext, "Tarmoq", 3, "⚠️ Shubhali ko'rinadigan domenga so'rov: $domain")
-                    Alerts.raise(
+                if (suspicious && !alreadyBlocked) {
+                    EventLog.add(
                         applicationContext, "Tarmoq", 2,
-                        "Shubhali domenga so'rov aniqlandi: $domain — \"Havola\" bo'limida tekshiring"
+                        "🔍 Shubhali ko'rinadigan domen, VirusTotal orqali tekshirilmoqda: $domain"
                     )
+                    verifyAndMaybeBlock(domain)
                 } else {
                     EventLog.add(applicationContext, "Tarmoq", 1, "Yangi domenga so'rov: $domain")
                 }
@@ -123,24 +134,80 @@ class DnsVpnService : VpnService() {
             if (DnsBlocklist.isBlocked(applicationContext, domain)) {
                 EventLog.add(applicationContext, "Tarmoq", 3, "⚠️ Bloklangan domenga urinish: $domain")
                 val nx = buildDnsNxDomain(dnsBytes)
-                output.write(buildIpUdpReply(buf, ihl, udpOffset, nx))
+                writeOutput(output, buildIpUdpReply(buf, ihl, udpOffset, nx))
                 return
             }
         }
 
-        try {
-            DatagramSocket().use { socket ->
-                protect(socket)
-                socket.soTimeout = 4000
-                socket.send(DatagramPacket(dnsBytes, dnsBytes.size, InetAddress.getByName(UPSTREAM_DNS), 53))
-                val respBuf = ByteArray(1500)
-                val respPacket = DatagramPacket(respBuf, respBuf.size)
-                socket.receive(respPacket)
-                val respBytes = respBuf.copyOfRange(0, respPacket.length)
-                output.write(buildIpUdpReply(buf, ihl, udpOffset, respBytes))
+        // Haqiqiy DNS serverga so'rovni YUBORISH va javobni KUTISH — bu internetga bog'liq,
+        // bir necha soniya cho'zilishi mumkin bo'lgan ish. Buni asosiy o'qish oqimida (loop)
+        // bajarsak, bitta so'rov javobini kutib turgan paytda BOSHQA barcha domen so'rovlari
+        // (masalan, YouTube yoki Play Market bir vaqtda o'nlab domen so'rayotganda) navbatda
+        // qotib qolib, internet butunlay ishlamay qolgandek tuyuladi. Shuning uchun har bir
+        // so'rovni ALOHIDA, fon oqimida bajaramiz — shunda ko'plab so'rovlar bir vaqtda,
+        // parallel ravishda ishlanadi.
+        thread(isDaemon = true) {
+            try {
+                DatagramSocket().use { socket ->
+                    protect(socket)
+                    socket.soTimeout = 3000
+                    socket.send(DatagramPacket(dnsBytes, dnsBytes.size, InetAddress.getByName(UPSTREAM_DNS), 53))
+                    val respBuf = ByteArray(1500)
+                    val respPacket = DatagramPacket(respBuf, respBuf.size)
+                    socket.receive(respPacket)
+                    val respBytes = respBuf.copyOfRange(0, respPacket.length)
+                    writeOutput(output, buildIpUdpReply(buf, ihl, udpOffset, respBytes))
+                }
+            } catch (e: Exception) {
+                // javob kelmasa, shunchaki o'tkazib yuboramiz (so'rovchi qayta urinadi)
             }
-        } catch (e: Exception) {
-            // javob kelmasa, shunchaki o'tkazib yuboramiz (so'rovchi qayta urinadi)
+        }
+    }
+
+    /**
+     * Heuristika "shubhali" deb aniqlagan domenni VirusTotal orqali tasdiqlaydi (fon oqimida —
+     * joriy DNS so'rovini kutdirmaydi). Faqat VirusTotal haqiqatan xavfli deb topsa (kamida 2 ta
+     * antivirus "malicious" deb belgilasa) va "avtomatik bloklash" yoqilgan bo'lsa, bloklash
+     * ro'yxatiga qo'shiladi — shunchaki g'alati nom bo'lgani uchun EMAS.
+     */
+    private fun verifyAndMaybeBlock(domain: String) {
+        val apiKey = (
+            getSharedPreferences("settings", MODE_PRIVATE).getString("vt_key", "") ?: ""
+            ).trim()
+        if (apiKey.isEmpty()) {
+            EventLog.add(
+                applicationContext, "Tarmoq", 2,
+                "Shubhali domen ($domain) — VirusTotal kaliti sozlanmagani uchun tasdiqlab bo'lmadi, " +
+                    "avtomatik bloklanmadi. \"APK\" bo'limida VirusTotal kalitini sozlang."
+            )
+            return
+        }
+        thread(isDaemon = true) {
+            try {
+                val outcome = VirusTotal.lookupDomain(apiKey, domain)
+                if (outcome is VtOutcome.Found && outcome.malicious >= 2) {
+                    if (DnsBlocklist.autoBlockEnabled(applicationContext)) {
+                        DnsBlocklist.add(applicationContext, domain)
+                        EventLog.add(
+                            applicationContext, "Tarmoq", 3,
+                            "⛔ VirusTotal xavfni tasdiqladi (${outcome.malicious} antivirus belgiladi), " +
+                                "bloklandi: $domain"
+                        )
+                        Alerts.raise(applicationContext, "Tarmoq", 3, "Xavfli domen aniqlanib bloklandi: $domain")
+                    } else {
+                        EventLog.add(
+                            applicationContext, "Tarmoq", 3,
+                            "⚠️ VirusTotal xavfli deb topdi (${outcome.malicious} antivirus), lekin avtomatik " +
+                                "bloklash o'chirilgan: $domain"
+                        )
+                        Alerts.raise(applicationContext, "Tarmoq", 3, "Xavfli domen aniqlandi (bloklanmadi): $domain")
+                    }
+                } else if (outcome is VtOutcome.Found) {
+                    EventLog.add(applicationContext, "Tarmoq", 1, "VirusTotal tasdiqladi: $domain xavfsiz ko'rinadi")
+                }
+                // NotFound yoki Error — hech narsa qilmaymiz, hech qanday dalilsiz bloklamaymiz
+            } catch (e: Exception) {
+            }
         }
     }
 
