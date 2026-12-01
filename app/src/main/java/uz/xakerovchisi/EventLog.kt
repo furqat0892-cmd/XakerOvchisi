@@ -49,6 +49,17 @@ object EventLog {
         return list
     }
 
+    /** Faqat yozuvlar sonini tez tekshirish uchun (to'liq ro'yxatni qayta qurmasdan). */
+    @Synchronized
+    fun count(ctx: Context): Int {
+        val p = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        return try {
+            JSONArray(p.getString(KEY, "[]")).length()
+        } catch (e: Exception) {
+            0
+        }
+    }
+
     @Synchronized
     fun clear(ctx: Context) {
         ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(KEY).apply()

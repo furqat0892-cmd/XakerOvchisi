@@ -205,12 +205,59 @@ object AppAuditor {
         val trustedApps = AppExclusions.all(ctx)
         val out = ArrayList<AppRisk>()
         for (pi in pm.getInstalledPackages(PackageManager.GET_PERMISSIONS)) {
-            val ai = pi.applicationInfo ?: continue
-            if ((ai.flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)) != 0) continue
             val pkg = pi.packageName
-            if (pkg == ctx.packageName) continue
             if (pkg in trustedApps) continue
+            val risk = evaluateOne(ctx, pm, pi, a11y, listeners, dpm, admins) ?: continue
+            if (risk.score >= 2) out.add(risk)
+        }
+        return out.sortedByDescending { it.score }
+    }
 
+    /**
+     * Bitta paket nomi bo'yicha darhol tekshiruv — masalan, telefonga YANGI o'rnatilgan ilovani
+     * (PackageMonitorReceiver orqali) zudlik bilan baholash uchun. `scan()`dagi kabi, faqat bitta
+     * ilovaga nisbatan.
+     */
+    @Suppress("DEPRECATION")
+    fun scanOne(ctx: Context, pkg: String): AppRisk? {
+        return try {
+            if (pkg in AppExclusions.all(ctx)) return null
+            val pm = ctx.packageManager
+            val pi = pm.getPackageInfo(pkg, PackageManager.GET_PERMISSIONS)
+            val a11y = enabledPkgs(ctx, "enabled_accessibility_services")
+            val listeners = enabledPkgs(ctx, "enabled_notification_listeners")
+            val dpm = try {
+                ctx.getSystemService(Context.DEVICE_POLICY_SERVICE) as? DevicePolicyManager
+            } catch (e: Exception) {
+                null
+            }
+            val admins: Set<String> = try {
+                dpm?.activeAdmins?.map { it.packageName }?.toSet() ?: emptySet()
+            } catch (e: Exception) {
+                emptySet()
+            }
+            evaluateOne(ctx, pm, pi, a11y, listeners, dpm, admins)
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun evaluateOne(
+        ctx: Context,
+        pm: PackageManager,
+        pi: PackageInfo,
+        a11y: Set<String>,
+        listeners: Set<String>,
+        dpm: DevicePolicyManager?,
+        admins: Set<String>
+    ): AppRisk? {
+        val ai = pi.applicationInfo ?: return null
+        if ((ai.flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)) != 0) return null
+        val pkg = pi.packageName
+        if (pkg == ctx.packageName) return null
+
+        return run {
             val asked = HashSet<String>()
             val granted = HashSet<String>()
             val perms = pi.requestedPermissions
@@ -299,10 +346,7 @@ object AppAuditor {
             // ularda mikrofon/qo'ng'iroq ruxsati ilovaning o'zi uchun tabiiy.
             val suspiciousContext = hiddenIcon || untrustedSource || pkg in a11y || pkg in admins || pkg in listeners
             val spyWarning = !knownComms && (micAccess || callAccess || smsAccess) && suspiciousContext
-            if (score >= 2) {
-                out.add(AppRisk(pm.getApplicationLabel(ai).toString(), pkg, score, reasons, spyWarning))
-            }
+            AppRisk(pm.getApplicationLabel(ai).toString(), pkg, score, reasons, spyWarning)
         }
-        return out.sortedByDescending { it.score }
     }
 }

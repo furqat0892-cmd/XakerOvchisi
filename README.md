@@ -11,7 +11,9 @@ Android himoya ilovasi: telefon yordamida xakerlarni va shubhali faoliyatni aniq
   qayta yoqilsa tuzoq avtomatik qayta ishga tushadi.
 - **Tarmoq:** Wi-Fi tarmog'idagi qurilmalarni topadi (IP, MAC manzil, ishlab chiqaruvchisi), yangi
   qurilma chiqsa ogohlantiradi. Telefon hozir (bizning DNS kuzatuvimizdan boshqa) VPN orqali
-  ulangan bo'lsa, shuni ham ko'rsatadi.
+  ulangan bo'lsa, shuni ham ko'rsatadi. DNS kuzatuvi yoqilgan bo'lsa, telefon qaysi domenlarga
+  so'rov yuborgani (bloklangan yoki yo'q, imkon bo'lsa — qaysi ilova tomonidan, Android 10+ da)
+  ro'yxat qilib ko'rsatiladi.
 - **Ilovalar:** xavfli ruxsatlar, maxsus imkoniyatlar, yashirin va rasmiy do'kondan tashqari ilovalar.
   Alohida e'tibor bilan — mikrofon, qo'ng'iroqlar tarixi yoki SMS'ga kira oladigan, va shu bilan birga
   yashirin/ishonchsiz manbadan o'rnatilgan ilova topilsa — "suhbat/SMS kuzatuvi xavfi" ogohlantirishi
@@ -22,7 +24,11 @@ Android himoya ilovasi: telefon yordamida xakerlarni va shubhali faoliyatni aniq
   ularda bu ruxsatlar tabiiy). Shuningdek, telefon biror ilova orqali "Qurilma egasi" (Device
   Owner) yoki "Profil egasi" (Profile Owner, ish profili) holatida ekanini, va qurilmaga qo'yilgan
   aniq cheklovlar ro'yxatini (masalan, VPN/Wi-Fi sozlamalarini o'zgartirish taqiqlangan) aniqlab
-  ko'rsatadi.
+  ko'rsatadi. Telefonga yangi ilova o'rnatilgan zahoti avtomatik tekshirib, shubhali bo'lsa darhol
+  ogohlantiradi (xohlasa o'chirib qo'yish mumkin). Har bir shubhali ilova uchun uning DNS
+  so'rovlarini (domen nomlarini) blokdan chiqarish/blokdash tugmasi bor — bu faqat DNS kuzatuvi
+  yoqilganda ishlaydi va faqat domen orqali ulanishni to'xtatadi (to'g'ridan-to'g'ri IP orqali
+  ulanishni to'xtata olmaydi — bu telefon ilovasi doirasida halol qila oladigan narsa shu).
 - **APK:** biror kimdir yuborgan APK yoki boshqa faylni VirusTotal (60+ antivirus) orqali tekshiradi.
   Faylni ilova ichidan tanlash mumkin, yoki boshqa ilovadan (Telegram, fayl menejeri) to'g'ridan-to'g'ri
   "Ulashish" orqali yuborish mumkin. Bepul VirusTotal API kalit kerak (virustotal.com > Profil > API Key).
@@ -30,8 +36,9 @@ Android himoya ilovasi: telefon yordamida xakerlarni va shubhali faoliyatni aniq
   zararli sayt ekanini VirusTotal orqali tekshiradi — bir xil API kalit ishlatiladi.
 - **Log:** server loglarini tahlil qilib, hujumchi IP'larni topadi.
 - **Hisob:** email manzilingiz avvalgi ma'lumot sizishlarida (data breach) chiqqan-chiqmaganini tekshiradi,
-  ijtimoiy muhandislik/fishingga qarshi xavfsizlik maslahatlarini ko'rsatadi, va DNS kuzatuvi uchun
-  bloklash ro'yxatini boshqarish imkonini beradi.
+  ijtimoiy muhandislik/fishingga qarshi xavfsizlik maslahatlarini ko'rsatadi, parolingiz qanchalik
+  mustahkamligini va taxminan qancha vaqtda buzilishi mumkinligini (telefon ichida, hech qayerga
+  yubormasdan) baholaydi, va DNS kuzatuvi uchun bloklash ro'yxatini boshqarish imkonini beradi.
 - **Chiquvchi DNS kuzatuvi (tajriba, Tuzoq bo'limida):** mobil internetda ham ishlaydi — telefon ichidagi
   biror dastur bloklash ro'yxatidagi domenga ulanishga urinsa, rad etadi va ogohlantiradi. Shubhali
   ko'rinadigan domen (brend taqlidi, g'alati kengaytma, tasodifiy nom) uchrasa, avval VirusTotal orqali

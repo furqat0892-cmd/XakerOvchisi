@@ -81,6 +81,8 @@ class MainActivity : Activity() {
     private var cryptoText: String? = null
     private var cryptoResult: String? = null
     private var cryptoResultIsError = false
+    private var pwCheckInput: String? = null
+    private var pwCheckResult: PasswordStrength.Result? = null
     private val VPN_REQUEST_CODE = 99
     private var lastLog: List<Finding>? = null
     private var vtBusy = false
@@ -97,17 +99,27 @@ class MainActivity : Activity() {
     private var lkResult: VtOutcome.Found? = null
     private var lkError: String? = null
 
+    private var lastTrapRefreshCount = -1
+    private var lastTrapRefreshOn = false
     private val refresher = Runnable {
         if (current == 0) {
-            // 3 soniyada bir avtomatik yangilanadi (yangi hujum urinishlarini ko'rsatish uchun),
-            // lekin bu butun ro'yxatni qayta quradi — shuning uchun foydalanuvchi pastga
-            // tushirgan bo'lsa, o'sha joyni saqlab, keyin qaytarib qo'yamiz (aks holda har 3
-            // soniyada tepaga "sakrab" ketaveradi).
-            val oldScroll = content.getChildAt(0) as? ScrollView
-            val y = oldScroll?.scrollY ?: 0
-            show(0)
-            val newScroll = content.getChildAt(0) as? ScrollView
-            newScroll?.post { newScroll.scrollTo(0, y) }
+            // Har 3 soniyada tekshiradi, lekin FAQAT haqiqatan biror narsa o'zgargan bo'lsa
+            // (yangi hodisa qo'shilgan yoki tuzoq yoqilgan/o'chirilgan) butun ekranni qayta quradi.
+            // Hech narsa o'zgarmagan bo'lsa qayta qurmaydi — aks holda foydalanuvchi aylantirib
+            // turganda ekran muttasil "lip-pillab" (qayta chizilib) ko'rinardi.
+            val count = EventLog.count(this)
+            val on = HoneypotService.running
+            if (count != lastTrapRefreshCount || on != lastTrapRefreshOn) {
+                lastTrapRefreshCount = count
+                lastTrapRefreshOn = on
+                val oldScroll = content.getChildAt(0) as? ScrollView
+                val y = oldScroll?.scrollY ?: 0
+                show(0)
+                val newScroll = content.getChildAt(0) as? ScrollView
+                newScroll?.post { newScroll.scrollTo(0, y) }
+            }
+            handler.removeCallbacks(refresher)
+            handler.postDelayed(refresher, 3000)
         }
     }
 
@@ -314,7 +326,12 @@ class MainActivity : Activity() {
             }
         )
         updateStatusLine()
-        if (i == 0) handler.postDelayed(refresher, 3000)
+        if (i == 0) {
+            // removeCallbacks bilan birga — aks holda refresher o'zini ham qayta rejalashtirgani
+            // uchun ikkitadan kutilayotgan chaqiruv to'planib, yangilanish tezlashib ketaveradi.
+            handler.removeCallbacks(refresher)
+            handler.postDelayed(refresher, 3000)
+        }
     }
 
     private fun updateStatusLine() {
@@ -513,6 +530,36 @@ class MainActivity : Activity() {
                 )
             )
         }
+
+        val domains = try { DomainLog.all(this) } catch (e: Exception) { emptyList() }
+        items.add(tv("So'nggi so'ralgan domenlar (DNS kuzatuvi orqali)", 16f, ACC_TARMOQ, true))
+        if (domains.isEmpty()) {
+            items.add(
+                card(
+                    tv(
+                        "Hali ma'lumot yo'q — \"Tuzoq\" bo'limida DNS kuzatuvini yoqing, shunda telefon " +
+                            "qaysi domenlarga ulanayotgani (bloklangan yoki yo'q, qaysi ilova tomonidan) shu " +
+                            "yerda ko'rinadi.",
+                        12f, MUTED
+                    )
+                )
+            )
+        } else {
+            for (d in domains.take(20)) {
+                val sub = buildString {
+                    append(if (d.blocked) "⛔ bloklangan" else "ruxsat berildi")
+                    append(" · ${d.count} marta")
+                    d.appLabel?.let { append(" · $it") }
+                    append(" · ${fmt(d.lastTime)}")
+                }
+                items.add(
+                    card(
+                        tv(d.domain, 14f, if (d.blocked) RED else TEXT, true),
+                        tv(sub, 11f, MUTED)
+                    )
+                )
+            }
+        }
         return page(items)
     }
 
@@ -555,6 +602,22 @@ class MainActivity : Activity() {
     private fun tabApps(): View {
         val items = ArrayList<View>()
         items.add(tv("📱 Ilovalar", 20f, ACC_ILOVALAR, true))
+        val autoScan = getSharedPreferences("settings", MODE_PRIVATE).getBoolean("auto_scan_new_apps", true)
+        items.add(
+            card(
+                tv("Yangi o'rnatilgan ilovani avtomatik tekshirish", 14f, TEXT, true),
+                tv(
+                    "Telefonga yangi ilova o'rnatilgan zahoti, uni darhol tekshirib, shubhali bo'lsa " +
+                        "ogohlantiradi (antivirusga o'xshab) — qo'lda \"Ilovalarni tekshirish\"ni bosishni " +
+                        "kutmasdan.",
+                    12f, MUTED
+                )
+            )
+        )
+        items.add(btn(if (autoScan) "Avtomatik tekshiruvni o'chirish" else "Avtomatik tekshiruvni yoqish", if (autoScan) RED else GREEN) {
+            getSharedPreferences("settings", MODE_PRIVATE).edit().putBoolean("auto_scan_new_apps", !autoScan).apply()
+            show(2)
+        })
         val dc = try { AppAuditor.deviceControl(this) } catch (e: Exception) { null }
         if (dc?.isDeviceOwner == true) {
             items.add(
@@ -701,6 +764,33 @@ class MainActivity : Activity() {
         trustBtn.layoutParams = tbLp
         trustBtn.textSize = 12f
         c.addView(trustBtn)
+
+        val blocked = AppFirewall.isBlocked(this, a.pkg)
+        val fwBtn = btn(
+            if (blocked) "✅ DNS blokdan chiqarish" else "🚫 Bu ilovaning internet (DNS) so'rovlarini blokla",
+            if (blocked) GRAY else RED
+        ) {
+            if (blocked) {
+                AppFirewall.unblock(this, a.pkg)
+                toast("\"${a.label}\" uchun DNS blok olib tashlandi")
+            } else {
+                AppFirewall.block(this, a.pkg)
+                toast("\"${a.label}\" uchun DNS so'rovlari bloklandi")
+            }
+            if (current == 2) show(2)
+        }
+        val fwLp = LinearLayout.LayoutParams(-1, dp(40))
+        fwLp.setMargins(0, dp(6), 0, 0)
+        fwBtn.layoutParams = fwLp
+        fwBtn.textSize = 12f
+        c.addView(fwBtn)
+        c.addView(
+            tv(
+                "Faqat \"Tuzoq\" bo'limidagi DNS kuzatuvi yoqilganda ishlaydi; ilova domen so'ramasdan, " +
+                    "to'g'ridan-to'g'ri IP orqali ulansa — bu bilan to'xtatib bo'lmaydi.",
+                10f, MUTED
+            )
+        )
         return c
     }
 
@@ -1362,6 +1452,47 @@ class MainActivity : Activity() {
             "Telefoningizni begonaga bermang — hatto \"bir qo'ng'iroq qilsam\" desa ham."
         )
         for (t in tips) items.add(card(tv(t, 13f, TEXT)))
+
+        items.add(tv("🔑 Parol mustahkamligini tekshirish", 16f, ACC_HISOB, true))
+        items.add(
+            card(
+                tv(
+                    "Parolingiz telefon ichida, hech qayerga yubormasdan tekshiriladi — na saqlanadi, na " +
+                        "internetga chiqadi. Faqat qancha \"kuchli\"ligini va taxminan qancha vaqtda " +
+                        "buzilishi mumkinligini ko'rsatadi.",
+                    12f, MUTED
+                )
+            )
+        )
+        val pwInput = EditText(this)
+        pwInput.hint = "Tekshirmoqchi bo'lgan parol"
+        pwInput.setTextColor(TEXT)
+        pwInput.setHintTextColor(MUTED)
+        pwInput.background = box(GRAY, 10)
+        pwInput.setPadding(dp(14), dp(12), dp(14), dp(12))
+        pwInput.inputType = android.text.InputType.TYPE_CLASS_TEXT or
+            android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+        pwCheckInput?.let { pwInput.setText(it) }
+        val pwInputLp = LinearLayout.LayoutParams(-1, -2)
+        pwInputLp.setMargins(0, 0, 0, dp(10))
+        pwInput.layoutParams = pwInputLp
+        items.add(pwInput)
+        items.add(btn("Tekshirish") {
+            val pw = pwInput.text.toString()
+            pwCheckInput = pw
+            pwCheckResult = PasswordStrength.evaluate(pw)
+            show(6)
+        })
+        pwCheckResult?.let { res ->
+            items.add(
+                card(
+                    tv(res.label, 15f, res.color, true),
+                    tv("Offline (hash buzish): ${res.crackTimeOffline}", 12f, TEXT),
+                    tv("Online (saytga urinish): ${res.crackTimeOnline}", 12f, TEXT),
+                    tv(res.tips.joinToString("\n• ", "• "), 12f, MUTED)
+                )
+            )
+        }
 
         items.add(tv("DNS kuzatuvi uchun bloklash ro'yxati", 16f, TEXT, true))
         items.add(

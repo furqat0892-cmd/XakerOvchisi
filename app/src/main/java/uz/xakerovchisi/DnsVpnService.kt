@@ -1,14 +1,21 @@
 package uz.xakerovchisi
 
+import android.content.Context
 import android.content.Intent
+import android.net.ConnectivityManager
 import android.net.VpnService
+import android.os.Build
 import android.os.ParcelFileDescriptor
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.InetAddress
+import java.net.InetSocketAddress
 import kotlin.concurrent.thread
+
+/** DNS so'rovi qaysi ilovadan kelayotganini bildiradi (Android 10+ da aniqlanadi). */
+private data class DnsOwner(val pkg: String, val label: String)
 
 /**
  * Faqat DNS so'rovlarini kuzatuvchi yengil "VPN". Telefonning BARCHA trafigini emas, faqat
@@ -116,6 +123,21 @@ class DnsVpnService : VpnService() {
 
         val domain = parseDnsQuestionName(dnsBytes)
         if (!domain.isNullOrEmpty()) {
+            val owner = resolveOwner(buf, udpOffset)
+
+            // Foydalanuvchi "Ilovalar" bo'limida ushbu ilovaning DNS so'rovlarini bloklashga
+            // belgilagan bo'lsa — domen reputatsiyasidan qat'i nazar, darhol rad etiladi.
+            if (owner != null && AppFirewall.isBlocked(applicationContext, owner.pkg)) {
+                EventLog.add(
+                    applicationContext, "Tarmoq", 2,
+                    "🚫 Nazoratdagi ilovaning DNS so'rovi rad etildi: ${owner.label} → $domain"
+                )
+                DomainLog.record(applicationContext, domain, true, owner.label)
+                val nx = buildDnsNxDomain(dnsBytes)
+                writeOutput(output, buildIpUdpReply(buf, ihl, udpOffset, nx))
+                return
+            }
+
             val isNew = seenDomains.add(domain)
             if (isNew) {
                 val suspicious = DomainHeuristic.isSuspicious(domain)
@@ -131,7 +153,10 @@ class DnsVpnService : VpnService() {
                 }
             }
 
-            if (DnsBlocklist.isBlocked(applicationContext, domain)) {
+            val blockedNow = DnsBlocklist.isBlocked(applicationContext, domain)
+            DomainLog.record(applicationContext, domain, blockedNow, owner?.label)
+
+            if (blockedNow) {
                 EventLog.add(applicationContext, "Tarmoq", 3, "⚠️ Bloklangan domenga urinish: $domain")
                 val nx = buildDnsNxDomain(dnsBytes)
                 writeOutput(output, buildIpUdpReply(buf, ihl, udpOffset, nx))
@@ -286,5 +311,36 @@ class DnsVpnService : VpnService() {
         }
         while (sum shr 16 != 0L) sum = (sum and 0xFFFF) + (sum shr 16)
         return (sum.inv() and 0xFFFF).toInt()
+    }
+
+    /**
+     * Ushbu DNS so'rovini qaysi ilova yuborganini aniqlashga urinadi (faqat Android 10+ da
+     * ishlaydi, tizimning rasmiy `getConnectionOwnerUid` orqali — maxsus ruxsat kerak emas).
+     * Topilmasa yoki eski Android bo'lsa — shunchaki `null` qaytaradi (xato emas).
+     */
+    private fun resolveOwner(buf: ByteArray, udpOffset: Int): DnsOwner? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
+        return try {
+            val srcIp = InetAddress.getByAddress(buf.copyOfRange(12, 16))
+            val dstIp = InetAddress.getByAddress(buf.copyOfRange(16, 20))
+            val srcPort = ((buf[udpOffset].toInt() and 0xFF) shl 8) or (buf[udpOffset + 1].toInt() and 0xFF)
+            val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+            val uid = cm.getConnectionOwnerUid(
+                17, // IPPROTO_UDP
+                InetSocketAddress(srcIp, srcPort),
+                InetSocketAddress(dstIp, 53)
+            )
+            if (uid <= 0) return null
+            val pkgs = packageManager.getPackagesForUid(uid) ?: return null
+            val pkg = pkgs.firstOrNull() ?: return null
+            val label = try {
+                packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
+            } catch (e: Exception) {
+                pkg
+            }
+            DnsOwner(pkg, label)
+        } catch (e: Exception) {
+            null
+        }
     }
 }
