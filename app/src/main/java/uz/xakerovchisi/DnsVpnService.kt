@@ -188,12 +188,14 @@ class DnsVpnService : VpnService() {
                 if (outcome is VtOutcome.Found && outcome.malicious >= 2) {
                     if (DnsBlocklist.autoBlockEnabled(applicationContext)) {
                         DnsBlocklist.add(applicationContext, domain)
+                        // Avtomatik bloklanganda foydalanuvchiga alohida xabar (Telegram) YUBORILMAYDI —
+                        // chunki hech qanday harakat talab qilinmaydi, dastur o'zi hal qildi. Jurnalda
+                        // yozuv sifatida saqlanadi, xohlasa keyinroq ko'rib chiqishi mumkin.
                         EventLog.add(
-                            applicationContext, "Tarmoq", 3,
+                            applicationContext, "Tarmoq", 2,
                             "⛔ VirusTotal xavfni tasdiqladi (${outcome.malicious} antivirus belgiladi), " +
-                                "bloklandi: $domain"
+                                "avtomatik bloklandi: $domain"
                         )
-                        Alerts.raise(applicationContext, "Tarmoq", 3, "Xavfli domen aniqlanib bloklandi: $domain")
                     } else {
                         EventLog.add(
                             applicationContext, "Tarmoq", 3,

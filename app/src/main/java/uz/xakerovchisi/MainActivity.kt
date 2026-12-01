@@ -46,6 +46,21 @@ class MainActivity : Activity() {
     private val TEXT = Color.parseColor("#E6EDF3")
     private val MUTED = Color.parseColor("#8B949E")
 
+    // Har bir bo'lim o'z nomiga mos alohida rangga ega — bu faqat umumiy ko'rinish (tab, sarlavha)
+    // uchun, xavf darajasini bildiruvchi RED/AMBER/GREEN ma'nosini o'zgartirmaydi.
+    private val ACC_TUZOQ = Color.parseColor("#F78166") // to'r/tuzoq — issiq to'q sariq
+    private val ACC_TARMOQ = Color.parseColor("#58A6FF") // tarmoq — ko'k
+    private val ACC_ILOVALAR = Color.parseColor("#BC8CFF") // ilovalar — binafsha
+    private val ACC_APK = Color.parseColor("#3FB950") // qalqon/fayl tekshiruvi — zumrad yashil
+    private val ACC_HAVOLA = Color.parseColor("#39C5CF") // havola — moviy-yashil (cyan)
+    private val ACC_LOG = Color.parseColor("#F2CC60") // log/terminal — sariq
+    private val ACC_HISOB = Color.parseColor("#D29922") // hisob — oltin
+    private val ACC_JURNAL = Color.parseColor("#56D4A0") // jurnal — tiniq yashil
+    private val ACC_SHIFR = Color.parseColor("#DB61A2") // shifr/qulf — pushti-binafsha
+    private val tabAccents by lazy {
+        listOf(ACC_TUZOQ, ACC_TARMOQ, ACC_ILOVALAR, ACC_APK, ACC_HAVOLA, ACC_LOG, ACC_HISOB, ACC_JURNAL, ACC_SHIFR)
+    }
+
     private val handler = Handler(Looper.getMainLooper())
     private lateinit var content: android.widget.FrameLayout
     private lateinit var statusLine: TextView
@@ -283,7 +298,7 @@ class MainActivity : Activity() {
     private fun show(i: Int) {
         current = i
         handler.removeCallbacks(refresher)
-        tabButtons.forEachIndexed { k, b -> b.setTextColor(if (k == i) GREEN else MUTED) }
+        tabButtons.forEachIndexed { k, b -> b.setTextColor(if (k == i) tabAccents[k] else MUTED) }
         content.removeAllViews()
         content.addView(
             when (i) {
@@ -316,9 +331,10 @@ class MainActivity : Activity() {
     private fun tabTrap(): View {
         val on = HoneypotService.running
         val items = ArrayList<View>()
+        items.add(tv("🕸 Tuzoq", 20f, ACC_TUZOQ, true))
         items.add(
             card(
-                tv(if (on) "Tuzoq YOQILGAN" else "Tuzoq o'chiq", 20f, if (on) GREEN else MUTED, true),
+                tv(if (on) "YOQILGAN" else "O'chiq", 15f, if (on) GREEN else MUTED, true),
                 tv(
                     "Telefon Wi-Fi tarmog'ida soxta xizmatlarni ko'rsatadi: SSH (2222, 8022), Telnet (2323), " +
                         "HTTP (8080, 8888), ADB (5555). Kimdir ularga ulanishga urinsa, IP manzili, taxminiy " +
@@ -429,6 +445,7 @@ class MainActivity : Activity() {
 
     private fun tabNet(): View {
         val items = ArrayList<View>()
+        items.add(tv("📶 Tarmoq", 20f, ACC_TARMOQ, true))
         if (otherVpnActive()) {
             items.add(
                 card(
@@ -458,7 +475,7 @@ class MainActivity : Activity() {
             )
         } else {
             val base = trusted()
-            items.add(tv("Topilgan qurilmalar: ${found.size}", 16f, TEXT, true))
+            items.add(tv("Topilgan qurilmalar: ${found.size}", 16f, ACC_TARMOQ, true))
             for (dev in found) {
                 val ip = dev.ip
                 val tag = when {
@@ -537,6 +554,7 @@ class MainActivity : Activity() {
 
     private fun tabApps(): View {
         val items = ArrayList<View>()
+        items.add(tv("📱 Ilovalar", 20f, ACC_ILOVALAR, true))
         val dc = try { AppAuditor.deviceControl(this) } catch (e: Exception) { null }
         if (dc?.isDeviceOwner == true) {
             items.add(
@@ -582,6 +600,36 @@ class MainActivity : Activity() {
                 )
             )
         }
+        val trustedApps = try { AppExclusions.all(this) } catch (e: Exception) { emptySet() }
+        if (trustedApps.isNotEmpty()) {
+            val row = LinearLayout(this)
+            row.orientation = LinearLayout.VERTICAL
+            row.addView(tv("✅ Ishonchli deb belgilangan ilovalar (${trustedApps.size})", 13f, MUTED, true))
+            for (pkg in trustedApps) {
+                val label = try {
+                    packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
+                } catch (e: Exception) {
+                    pkg
+                }
+                val entry = LinearLayout(this)
+                entry.orientation = LinearLayout.HORIZONTAL
+                val entryLp = LinearLayout.LayoutParams(-1, -2)
+                entryLp.setMargins(0, dp(4), 0, 0)
+                entry.layoutParams = entryLp
+                val lbl = tv(label, 12f, TEXT)
+                lbl.layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+                entry.addView(lbl)
+                val removeBtn = btn("Qaytarish", GRAY) {
+                    AppExclusions.untrust(this, pkg)
+                    startAudit()
+                }
+                removeBtn.textSize = 11f
+                removeBtn.layoutParams = LinearLayout.LayoutParams(-2, dp(34))
+                entry.addView(removeBtn)
+                row.addView(entry)
+            }
+            items.add(card(row))
+        }
         items.add(btn(if (auditing) "Tekshirilmoqda..." else "Ilovalarni tekshirish") { startAudit() })
         val r = lastApps
         if (r == null) {
@@ -616,7 +664,7 @@ class MainActivity : Activity() {
                     )
                 )
             }
-            items.add(tv("Shubhali ilovalar: ${r.size}", 16f, TEXT, true))
+            items.add(tv("Shubhali ilovalar: ${r.size}", 16f, ACC_ILOVALAR, true))
             for (a in r) items.add(appRow(a))
         }
         return page(items)
@@ -643,6 +691,16 @@ class MainActivity : Activity() {
                 toast("Sozlamalarni ochib bo'lmadi")
             }
         }
+        val trustBtn = btn("✅ Bu ilovani bilaman, ishonchli deb belgilash", GRAY) {
+            AppExclusions.trust(this, a.pkg)
+            toast("\"${a.label}\" endi tekshiruvda chiqmaydi")
+            startAudit()
+        }
+        val tbLp = LinearLayout.LayoutParams(-1, dp(40))
+        tbLp.setMargins(0, dp(8), 0, 0)
+        trustBtn.layoutParams = tbLp
+        trustBtn.textSize = 12f
+        c.addView(trustBtn)
         return c
     }
 
@@ -722,6 +780,7 @@ class MainActivity : Activity() {
 
     private fun tabApk(): View {
         val items = ArrayList<View>()
+        items.add(tv("🛡 Fayl tekshiruvi", 20f, ACC_APK, true))
         val key = apiKey()
         items.add(
             btn(
@@ -956,6 +1015,7 @@ class MainActivity : Activity() {
 
     private fun tabHavola(): View {
         val items = ArrayList<View>()
+        items.add(tv("🔗 Havola tekshiruvi", 20f, ACC_HAVOLA, true))
         val key = apiKey()
         items.add(
             card(
@@ -1105,6 +1165,7 @@ class MainActivity : Activity() {
 
     private fun tabLog(): View {
         val items = ArrayList<View>()
+        items.add(tv("📄 Log tahlili", 20f, ACC_LOG, true))
         items.add(
             card(
                 tv(
@@ -1239,7 +1300,7 @@ class MainActivity : Activity() {
 
     private fun tabAccount(): View {
         val items = ArrayList<View>()
-        items.add(tv("Hisob xavfsizligi", 20f, TEXT, true))
+        items.add(tv("🧠 Hisob xavfsizligi", 20f, ACC_HISOB, true))
         items.add(
             card(
                 tv(
@@ -1376,6 +1437,7 @@ class MainActivity : Activity() {
 
     private fun tabJournal(): View {
         val items = ArrayList<View>()
+        items.add(tv("📋 Jurnal", 20f, ACC_JURNAL, true))
         val tg = (getSharedPreferences("settings", MODE_PRIVATE).getString("tg_token", "") ?: "").isNotBlank()
         items.add(btn(if (tg) "Telegram ulangan (o'zgartirish)" else "Telegram ogohlantirishni sozlash", GRAY) {
             telegramDialog()
@@ -1395,7 +1457,7 @@ class MainActivity : Activity() {
 
     private fun tabCrypto(): View {
         val items = ArrayList<View>()
-        items.add(tv("Xabarni shifrlash", 20f, TEXT, true))
+        items.add(tv("🔒 Xabarni shifrlash", 20f, ACC_SHIFR, true))
         items.add(
             card(
                 tv(

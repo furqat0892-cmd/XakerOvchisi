@@ -17,8 +17,51 @@ data class AppRisk(
     val spyWarning: Boolean = false
 )
 
-/** Telefon "Qurilma egasi" (Device Owner) rejimida, ya'ni tashkilot tomonidan to'liq boshqarilayotganini bildiradi. */
-data class DeviceControl(val isDeviceOwner: Boolean, val ownerLabel: String?, val ownerPkg: String?)
+/**
+ * Telefon qay darajada tashkilot/boshqaruvchi tomonidan nazorat qilinayotganini bildiradi:
+ * "Qurilma egasi" (Device Owner, eng kuchli — butun telefon), "Profil egasi" (Profile Owner,
+ * odatda "ish profili"/BYOD holatlarida — faqat ishchi profil ichidagi narsalar), va qurilmaga
+ * qo'yilgan aniq cheklovlar ro'yxati (masalan "USB orqali ma'lumot uzatish taqiqlangan").
+ */
+data class DeviceControl(
+    val isDeviceOwner: Boolean,
+    val ownerLabel: String?,
+    val ownerPkg: String?,
+    val isProfileOwner: Boolean = false,
+    val profileOwnerLabel: String? = null,
+    val profileOwnerPkg: String? = null,
+    val restrictions: List<String> = emptyList()
+)
+
+/**
+ * Foydalanuvchi o'zi "ishonchli" deb belgilagan ilovalar ro'yxati (masalan, Play Market'dan
+ * o'rnatilgan tanish ilova yoki foydalanuvchi o'zi — shu jumladan "Xaker Ovchisi" bilan birga —
+ * qurgan boshqa shaxsiy loyihalari). Bunday ilovalar tekshiruv natijasida umuman chiqmaydi —
+ * chunki xavf endi ANIQLANGAN emas, foydalanuvchining o'zi tasdiqlagan xavfsiz holat.
+ */
+object AppExclusions {
+    private const val PREFS = "app_audit"
+    private const val KEY = "trusted_apps"
+
+    fun all(ctx: Context): Set<String> {
+        val p = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        return p.getStringSet(KEY, emptySet()) ?: emptySet()
+    }
+
+    fun trust(ctx: Context, pkg: String) {
+        val p = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val set = HashSet(p.getStringSet(KEY, emptySet()) ?: emptySet())
+        set.add(pkg)
+        p.edit().putStringSet(KEY, set).apply()
+    }
+
+    fun untrust(ctx: Context, pkg: String) {
+        val p = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val set = HashSet(p.getStringSet(KEY, emptySet()) ?: emptySet())
+        set.remove(pkg)
+        p.edit().putStringSet(KEY, set).apply()
+    }
+}
 
 /** O'rnatilgan ilovalarni xavfli sozlamalar va ruxsatlar bo'yicha tekshiradi. */
 object AppAuditor {
@@ -86,23 +129,58 @@ object AppAuditor {
      * ishonchli belgisi (lekin BU ham suhbat tinglash yoki SMS o'qishni to'g'ridan-to'g'ri
      * isbotlamaydi — faqat "telefon kimningdir markaziy boshqaruvida" degan haqiqatni ko'rsatadi).
      */
+    // UserManager'ning DISALLOW_* kalitlarini odam tushunadigan qilib tarjima qiladi.
+    private val restrictionLabels = mapOf(
+        "no_factory_reset" to "Zavod sozlamalariga qaytarish taqiqlangan",
+        "no_uninstall_apps" to "Ilovalarni o'chirish taqiqlangan",
+        "no_install_apps" to "Yangi ilova o'rnatish taqiqlangan",
+        "no_install_unknown_sources" to "Noma'lum manbadan o'rnatish taqiqlangan",
+        "no_debugging_features" to "Dasturchi/nosozliklarni tuzatish rejimi taqiqlangan",
+        "no_config_vpn" to "VPN sozlamalarini o'zgartirish taqiqlangan",
+        "no_config_wifi" to "Wi-Fi sozlamalarini o'zgartirish taqiqlangan",
+        "no_config_bluetooth" to "Bluetooth sozlamalarini o'zgartirish taqiqlangan",
+        "no_usb_file_transfer" to "USB orqali fayl uzatish taqiqlangan",
+        "no_outgoing_calls" to "Chiquvchi qo'ng'iroqlar taqiqlangan",
+        "no_sms" to "SMS yuborish/qabul qilish taqiqlangan",
+        "no_remove_user" to "Foydalanuvchini o'chirish taqiqlangan",
+        "no_network_reset" to "Tarmoq sozlamalarini tiklash taqiqlangan",
+        "no_control_apps" to "Ilovalarni to'xtatish/boshqarish taqiqlangan",
+        "no_safe_boot" to "Xavfsiz rejimda qayta yoqish taqiqlangan",
+        "no_physical_media" to "Tashqi xotira ulashi taqiqlangan",
+        "no_add_user" to "Yangi foydalanuvchi qo'shish taqiqlangan",
+        "no_data_roaming" to "Rouming ma'lumotlari taqiqlangan",
+        "no_config_private_dns" to "Shaxsiy DNS sozlamalarini o'zgartirish taqiqlangan"
+    )
+
     @Suppress("DEPRECATION")
     fun deviceControl(ctx: Context): DeviceControl {
         return try {
             val pm = ctx.packageManager
             val dpm = ctx.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
             val admins = dpm.activeAdmins?.map { it.packageName } ?: emptyList()
+            var owner: Triple<Boolean, String?, String?> = Triple(false, null, null)
+            var profileOwner: Triple<Boolean, String?, String?> = Triple(false, null, null)
             for (pkg in admins) {
-                if (dpm.isDeviceOwnerApp(pkg)) {
-                    val label = try {
-                        pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
-                    } catch (e: Exception) {
-                        pkg
-                    }
-                    return DeviceControl(true, label, pkg)
+                val label = try {
+                    pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
+                } catch (e: Exception) {
+                    pkg
                 }
+                if (dpm.isDeviceOwnerApp(pkg)) owner = Triple(true, label, pkg)
+                if (dpm.isProfileOwnerApp(pkg)) profileOwner = Triple(true, label, pkg)
             }
-            DeviceControl(false, null, null)
+            val restrictions = try {
+                val um = ctx.getSystemService(Context.USER_SERVICE) as android.os.UserManager
+                val bundle = um.userRestrictions
+                restrictionLabels.filterKeys { key -> bundle.getBoolean(key, false) }.values.toList()
+            } catch (e: Exception) {
+                emptyList()
+            }
+            DeviceControl(
+                owner.first, owner.second, owner.third,
+                profileOwner.first, profileOwner.second, profileOwner.third,
+                restrictions
+            )
         } catch (e: Exception) {
             DeviceControl(false, null, null)
         }
@@ -124,12 +202,14 @@ object AppAuditor {
             emptySet()
         }
 
+        val trustedApps = AppExclusions.all(ctx)
         val out = ArrayList<AppRisk>()
         for (pi in pm.getInstalledPackages(PackageManager.GET_PERMISSIONS)) {
             val ai = pi.applicationInfo ?: continue
             if ((ai.flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)) != 0) continue
             val pkg = pi.packageName
             if (pkg == ctx.packageName) continue
+            if (pkg in trustedApps) continue
 
             val asked = HashSet<String>()
             val granted = HashSet<String>()
