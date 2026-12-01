@@ -184,6 +184,43 @@ object VirusTotal {
         }
     }
 
+    /** Domen (masalan "shubhali-sayt.com") haqida VirusTotal'dagi obro' (reputation) ma'lumotini oladi. */
+    fun lookupDomain(apiKey: String, domain: String): VtOutcome {
+        return try {
+            val c = URL("https://www.virustotal.com/api/v3/domains/$domain").openConnection() as HttpURLConnection
+            c.requestMethod = "GET"
+            c.setRequestProperty("x-apikey", apiKey)
+            c.connectTimeout = 10000
+            c.readTimeout = 15000
+            val code = c.responseCode
+            when (code) {
+                200 -> {
+                    val body = c.inputStream.bufferedReader().use { it.readText() }
+                    c.disconnect()
+                    parseReport(body)
+                }
+                404 -> {
+                    c.disconnect()
+                    VtOutcome.NotFound
+                }
+                401, 403 -> {
+                    c.disconnect()
+                    VtOutcome.Error("API kalit noto'g'ri")
+                }
+                429 -> {
+                    c.disconnect()
+                    VtOutcome.Error("Limitga tegdi")
+                }
+                else -> {
+                    c.disconnect()
+                    VtOutcome.Error("Server xatosi ($code)")
+                }
+            }
+        } catch (e: Exception) {
+            VtOutcome.Error("Internetga ulanib bo'lmadi")
+        }
+    }
+
     fun submitUrl(apiKey: String, url: String): String? {
         return try {
             val c = URL("https://www.virustotal.com/api/v3/urls").openConnection() as HttpURLConnection
