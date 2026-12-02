@@ -101,7 +101,7 @@ class MainActivity : Activity() {
 
     private var lastTrapRefreshCount = -1
     private var lastTrapRefreshOn = false
-    private val refresher = Runnable {
+    private val refresher: Runnable = Runnable {
         if (current == 0) {
             // Har 3 soniyada tekshiradi, lekin FAQAT haqiqatan biror narsa o'zgargan bo'lsa
             // (yangi hodisa qo'shilgan yoki tuzoq yoqilgan/o'chirilgan) butun ekranni qayta quradi.
