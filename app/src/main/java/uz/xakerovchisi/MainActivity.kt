@@ -101,7 +101,9 @@ class MainActivity : Activity() {
 
     private var lastTrapRefreshCount = -1
     private var lastTrapRefreshOn = false
-    private val refresher: Runnable = Runnable {
+    private lateinit var refresher: Runnable
+
+    private fun buildRefresher(): Runnable = Runnable {
         if (current == 0) {
             // Har 3 soniyada tekshiradi, lekin FAQAT haqiqatan biror narsa o'zgargan bo'lsa
             // (yangi hodisa qo'shilgan yoki tuzoq yoqilgan/o'chirilgan) butun ekranni qayta quradi.
@@ -125,6 +127,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        refresher = buildRefresher()
         window.statusBarColor = BG
         window.navigationBarColor = CARD
 
