@@ -35,24 +35,29 @@ Android himoya ilovasi: telefon yordamida xakerlarni va shubhali faoliyatni aniq
 - **Havola:** SMS/Telegram orqali kelgan shubhali havolani (yoki QR kodni kamera bilan skanerlab) fishing/
   zararli sayt ekanini VirusTotal orqali tekshiradi — bir xil API kalit ishlatiladi.
 - **Log:** server loglarini tahlil qilib, hujumchi IP'larni topadi.
-- **Hisob:** email manzilingiz avvalgi ma'lumot sizishlarida (data breach) chiqqan-chiqmaganini tekshiradi,
-  ijtimoiy muhandislik/fishingga qarshi xavfsizlik maslahatlarini ko'rsatadi, parolingiz qanchalik
-  mustahkamligini va taxminan qancha vaqtda buzilishi mumkinligini (telefon ichida, hech qayerga
-  yubormasdan) baholaydi, va DNS kuzatuvi uchun bloklash ro'yxatini boshqarish imkonini beradi.
+- **Hisob:** qurilma "root" qilinganmi (tizim ustidan to'liq nazorat olinganmi) — buning ilovaning
+  himoya kafolatlariga (masalan, Shifr bo'limiga) qanday ta'sir qilishi tushuntirilgan holda —
+  tekshiradi; email manzilingiz avvalgi ma'lumot sizishlarida (data breach) chiqqan-chiqmaganini
+  tekshiradi, ijtimoiy muhandislik/fishingga qarshi xavfsizlik maslahatlarini ko'rsatadi, parolingiz
+  qanchalik mustahkamligini va taxminan qancha vaqtda buzilishi mumkinligini (telefon ichida, hech
+  qayerga yubormasdan) baholaydi, va DNS kuzatuvi uchun bloklash ro'yxatini boshqarish imkonini beradi.
 - **Chiquvchi DNS kuzatuvi (tajriba, Tuzoq bo'limida):** mobil internetda ham ishlaydi — telefon ichidagi
   biror dastur bloklash ro'yxatidagi domenga ulanishga urinsa, rad etadi va ogohlantiradi. Shubhali
-  ko'rinadigan domen (brend taqlidi, g'alati kengaytma, tasodifiy nom) uchrasa, avval VirusTotal orqali
-  (fon rejimida) tekshiradi va faqat xavf **tasdiqlangandan** keyin (kamida 2 ta antivirus "malicious"
-  deb belgilasa) bloklaydi — shunchaki g'alati nom uchun bloklamaydi. Boshqa barcha trafik odatdagidek
+  ko'rinadigan domen (brend taqlidi, g'alati kengaytma, tasodifiy nom, yoki lotin harflariga o'xshash
+  boshqa alifbo belgilari bilan yasalgan "homograf" domen) uchrasa, avval VirusTotal orqali (fon
+  rejimida) tekshiradi va faqat xavf **tasdiqlangandan** keyin (kamida 2 ta antivirus "malicious" deb
+  belgilasa) bloklaydi — shunchaki g'alati nom uchun bloklamaydi. Boshqa barcha trafik odatdagidek
   ishlashda davom etadi.
 - **Jurnal:** barcha hodisalar, Telegram ogohlantirish sozlamasi, va hodisalarni PDF hisobot qilib
-  saqlash/ulashish.
-- **Shifr:** ikkovlashib kelishilgan parol asosida xabar matnini AES-256 bilan shifrlaydi/deshifrlaydi
-  — SMS, Telegram yoki boshqa joy orqali yuborishdan oldin. Faqat parolni biladigan tomon o'qiy oladi;
-  parol noto'g'ri yoki matn o'zgartirilgan bo'lsa, deshifrlash buni aniq xato sifatida ko'rsatadi
-  (hech qachon buzilgan matnni "to'g'ri" deb ko'rsatmaydi). Bu faqat xabar mazmunini yashiradi — kim
-  kimga yozgani (SMS orqali yuborilsa) operatorga baribir ko'rinishi mumkin; ovozli qo'ng'iroqni
-  shifrlamaydi (buning uchun Signal kabi tayyor, tekshirilgan ilovalardan foydalanish tavsiya etiladi).
+  saqlash/ulashish (hisobotda qurilma modeli va Android versiyasi ham ko'rsatiladi, dalil sifatida
+  foydalanish uchun).
+- **Shifr:** ikkovlashib kelishilgan parol asosida xabar matnini (yoki butun faylni — rasm, hujjat va
+  h.k., 15MB gacha) AES-256 bilan shifrlaydi/deshifrlaydi — SMS, Telegram yoki boshqa joy orqali
+  yuborishdan oldin. Faqat parolni biladigan tomon o'qiy oladi; parol noto'g'ri yoki matn/fayl
+  o'zgartirilgan bo'lsa, deshifrlash buni aniq xato sifatida ko'rsatadi (hech qachon buzilgan
+  matnni/faylni "to'g'ri" deb ko'rsatmaydi). Bu faqat mazmunni yashiradi — kim kimga yozgani (SMS
+  orqali yuborilsa) operatorga baribir ko'rinishi mumkin; ovozli qo'ng'iroqni shifrlamaydi (buning
+  uchun Signal kabi tayyor, tekshirilgan ilovalardan foydalanish tavsiya etiladi).
 
 ## APK olish
 1. Fayllarni yangi GitHub repozitoriyga yuklang (`main` branch).

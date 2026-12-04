@@ -83,6 +83,9 @@ class MainActivity : Activity() {
     private var cryptoResultIsError = false
     private var pwCheckInput: String? = null
     private var pwCheckResult: PasswordStrength.Result? = null
+    private var pendingFileBytes: ByteArray? = null
+    private var pendingFileIsEncrypt = false
+    private var pendingFileName: String? = null
     private val VPN_REQUEST_CODE = 99
     private var lastLog: List<Finding>? = null
     private var vtBusy = false
@@ -1338,6 +1341,10 @@ class MainActivity : Activity() {
         when (requestCode) {
             77 -> processLog(uri)
             78 -> processApk(uri)
+            79 -> pickFileSource(uri, true)
+            80 -> pickFileSource(uri, false)
+            81 -> writeEncryptedFile(uri)
+            82 -> writeDecryptedFile(uri)
         }
     }
 
@@ -1394,6 +1401,38 @@ class MainActivity : Activity() {
     private fun tabAccount(): View {
         val items = ArrayList<View>()
         items.add(tv("🧠 Hisob xavfsizligi", 20f, ACC_HISOB, true))
+
+        val root = try { RootCheck.check(this) } catch (e: Exception) { null }
+        if (root != null) {
+            if (root.rooted) {
+                items.add(
+                    card(
+                        tv("⚠️ Qurilma \"root\" qilingan bo'lishi mumkin", 14f, RED, true),
+                        tv(
+                            "Bu — telefon tizim ustidan to'liq nazoratga ega qilingan degani. Bunda " +
+                                "yetarlicha huquqga ega boshqa dastur nazariy jihatdan boshqa ilovalarning " +
+                                "ma'lumotlariga (shu jumladan, bu ilovaning \"Shifr\" bo'limidagi parolga) " +
+                                "kirishi mumkin. Agar buni o'zingiz qilmagan bo'lsangiz, buni kim va qachon " +
+                                "qilgani aniqlanmaguncha ehtiyot bo'ling.",
+                            12f, MUTED
+                        ),
+                        tv(root.reasons.joinToString("\n• ", "• "), 11f, MUTED)
+                    )
+                )
+            } else {
+                items.add(
+                    card(
+                        tv("✅ Qurilma root qilinmagan ko'rinadi", 14f, GREEN, true),
+                        tv(
+                            "Bu — telefon ishlab chiqaruvchi tomonidan belgilangan oddiy xavfsizlik " +
+                                "chegaralarida ekani haqida yaxshi signal (100% kafolat emas).",
+                            11f, MUTED
+                        )
+                    )
+                )
+            }
+        }
+
         items.add(
             card(
                 tv(
@@ -1705,7 +1744,124 @@ class MainActivity : Activity() {
                 })
             }
         }
+
+        items.add(tv("Faylni shifrlash", 16f, ACC_SHIFR, true))
+        items.add(
+            card(
+                tv(
+                    "Yuqoridagi parol bilan BUTUN FAYLNI (rasm, hujjat va h.k.) shifrlash mumkin. " +
+                        "Avval parolni kiriting, so'ng faylni tanlang va shifrlangan natijani qayerga " +
+                        "saqlashni ko'rsating. 15MB gacha fayllar uchun.",
+                    12f, MUTED
+                )
+            )
+        )
+        val fileRow = LinearLayout(this)
+        fileRow.orientation = LinearLayout.HORIZONTAL
+        val encFileBtn = btn("🔒 Faylni shifrlash", GREEN) {
+            val pass = passInput.text.toString()
+            if (pass.isBlank()) {
+                toast("Avval parolni kiriting")
+                return@btn
+            }
+            cryptoPass = pass
+            pendingFileIsEncrypt = true
+            val i = Intent(Intent.ACTION_OPEN_DOCUMENT)
+            i.addCategory(Intent.CATEGORY_OPENABLE)
+            i.type = "*/*"
+            startActivityForResult(i, 79)
+        }
+        encFileBtn.layoutParams = LinearLayout.LayoutParams(0, dp(48), 1f).also { it.setMargins(0, 0, dp(6), dp(10)) }
+        val decFileBtn = btn("🔓 Faylni deshifrlash", GRAY) {
+            val pass = passInput.text.toString()
+            if (pass.isBlank()) {
+                toast("Avval parolni kiriting")
+                return@btn
+            }
+            cryptoPass = pass
+            pendingFileIsEncrypt = false
+            val i = Intent(Intent.ACTION_OPEN_DOCUMENT)
+            i.addCategory(Intent.CATEGORY_OPENABLE)
+            i.type = "*/*"
+            startActivityForResult(i, 80)
+        }
+        decFileBtn.layoutParams = LinearLayout.LayoutParams(0, dp(48), 1f).also { it.setMargins(dp(6), 0, 0, dp(10)) }
+        fileRow.addView(encFileBtn)
+        fileRow.addView(decFileBtn)
+        items.add(fileRow)
+
         return page(items)
+    }
+
+    private fun pickFileSource(uri: Uri, isEncrypt: Boolean) {
+        try {
+            val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() }
+            if (bytes == null) {
+                toast("Faylni o'qib bo'lmadi")
+                return
+            }
+            if (bytes.size > 15 * 1024 * 1024) {
+                toast("Fayl juda katta (hozircha 15MB gacha)")
+                return
+            }
+            val name = VirusTotal.fileName(contentResolver, uri) ?: "fayl"
+            pendingFileBytes = bytes
+            pendingFileName = name
+            val suggested = if (isEncrypt) "$name.xoenc" else name.removeSuffix(".xoenc").let {
+                if (it == name) "$name.dec" else it
+            }
+            val create = Intent(Intent.ACTION_CREATE_DOCUMENT)
+            create.addCategory(Intent.CATEGORY_OPENABLE)
+            create.type = "application/octet-stream"
+            create.putExtra(Intent.EXTRA_TITLE, suggested)
+            startActivityForResult(create, if (isEncrypt) 81 else 82)
+        } catch (e: Exception) {
+            toast("Faylni o'qib bo'lmadi: ${e.message}")
+        }
+    }
+
+    private fun writeEncryptedFile(uri: Uri) {
+        val bytes = pendingFileBytes
+        val pass = cryptoPass
+        if (bytes == null || pass.isNullOrBlank()) {
+            toast("Xatolik: ma'lumot topilmadi, qaytadan urinib ko'ring")
+            return
+        }
+        try {
+            val enc = Crypto.encryptBytes(bytes, pass)
+            contentResolver.openOutputStream(uri)?.use { it.write(enc) }
+            toast("Fayl shifrlab saqlandi")
+        } catch (e: Exception) {
+            toast("Shifrlashda xatolik: ${e.message}")
+        } finally {
+            pendingFileBytes = null
+            pendingFileName = null
+        }
+    }
+
+    private fun writeDecryptedFile(uri: Uri) {
+        val bytes = pendingFileBytes
+        val pass = cryptoPass
+        if (bytes == null || pass.isNullOrBlank()) {
+            toast("Xatolik: ma'lumot topilmadi, qaytadan urinib ko'ring")
+            return
+        }
+        when (val res = Crypto.decryptBytes(bytes, pass)) {
+            is Crypto.DecryptBytesResult.Ok -> {
+                try {
+                    contentResolver.openOutputStream(uri)?.use { it.write(res.bytes) }
+                    toast("Fayl deshifrlab saqlandi")
+                } catch (e: Exception) {
+                    toast("Saqlashda xatolik: ${e.message}")
+                }
+            }
+            Crypto.DecryptBytesResult.WrongPasswordOrCorrupted ->
+                toast("Deshifrlab bo'lmadi — parol noto'g'ri yoki fayl buzilgan")
+            Crypto.DecryptBytesResult.InvalidFormat ->
+                toast("Bu \"Xaker Ovchisi\" bilan shifrlangan fayl emasga o'xshaydi")
+        }
+        pendingFileBytes = null
+        pendingFileName = null
     }
 
     private fun exportReport() {

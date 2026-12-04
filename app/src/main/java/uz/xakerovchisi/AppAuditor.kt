@@ -337,6 +337,14 @@ object AppAuditor {
                     reasons.add("Rasmiy do'kondan tashqari o'rnatilgan")
                 }
             }
+            if (untrustedSource && "android.permission.SYSTEM_ALERT_WINDOW" in asked) {
+                score += 3
+                reasons.add(
+                    "⚠️ Ishonchsiz manbadan o'rnatilgan VA boshqa ilovalar ustiga oyna chiqarish " +
+                        "huquqini so'raydi — bu birikma ko'pincha SOXTA LOGIN OYNASI (fishing overlay) " +
+                        "ko'rsatish uchun ishlatiladi"
+                )
+            }
             // Mikrofon/qo'ng'iroq/SMS'ga kirish o'zi bilan hali josuslik emas (ko'p qonuniy ilova
             // shu ruxsatlarni so'raydi) — lekin shu bilan birga yashirin yoki ishonchsiz manbadan
             // o'rnatilgan, yoki maxsus imkoniyat/qurilma admin huquqiga ega bo'lsa, odamni haqiqatan

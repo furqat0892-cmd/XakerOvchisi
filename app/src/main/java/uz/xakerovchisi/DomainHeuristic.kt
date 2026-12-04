@@ -21,6 +21,11 @@ object DomainHeuristic {
         val d = domain.lowercase().trimEnd('.')
         if (d.isEmpty()) return false
 
+        // Punycode/IDN ("xn--" bilan boshlanadigan qism) — lotin harflariga o'xshash boshqa
+        // alifbo belgilarini ishlatib, mashhur saytga o'xshatib yasalgan domen (homograf hujum)
+        // bo'lishi mumkin (masalan "xn--pple-43d.com" ~ "apple.com"ga o'xshab ko'rinadi).
+        if (d.split('.').any { it.startsWith("xn--") }) return true
+
         val tld = d.substringAfterLast('.', "")
         if (tld in SUSPICIOUS_TLDS) return true
 

@@ -73,4 +73,45 @@ object Crypto {
             DecryptResult.WrongPasswordOrCorrupted
         }
     }
+
+    // ---- Fayllar uchun (xom baytlar, Base64/matn qatlamisiz) ----
+
+    private val FILE_MAGIC = byteArrayOf('X'.code.toByte(), 'O'.code.toByte(), 'F'.code.toByte(), '1'.code.toByte())
+
+    fun encryptBytes(plain: ByteArray, passphrase: String): ByteArray {
+        val random = SecureRandom()
+        val salt = ByteArray(SALT_LEN).also { random.nextBytes(it) }
+        val iv = ByteArray(IV_LEN).also { random.nextBytes(it) }
+        val key = deriveKey(passphrase, salt)
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(128, iv))
+        val cipherText = cipher.doFinal(plain)
+        return FILE_MAGIC + salt + iv + cipherText
+    }
+
+    sealed class DecryptBytesResult {
+        data class Ok(val bytes: ByteArray) : DecryptBytesResult()
+        object WrongPasswordOrCorrupted : DecryptBytesResult()
+        object InvalidFormat : DecryptBytesResult()
+    }
+
+    fun decryptBytes(data: ByteArray, passphrase: String): DecryptBytesResult {
+        if (data.size < FILE_MAGIC.size + SALT_LEN + IV_LEN + 16) return DecryptBytesResult.InvalidFormat
+        for (i in FILE_MAGIC.indices) {
+            if (data[i] != FILE_MAGIC[i]) return DecryptBytesResult.InvalidFormat
+        }
+        val off = FILE_MAGIC.size
+        val salt = data.copyOfRange(off, off + SALT_LEN)
+        val iv = data.copyOfRange(off + SALT_LEN, off + SALT_LEN + IV_LEN)
+        val cipherText = data.copyOfRange(off + SALT_LEN + IV_LEN, data.size)
+        return try {
+            val key = deriveKey(passphrase, salt)
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, iv))
+            val plain = cipher.doFinal(cipherText)
+            DecryptBytesResult.Ok(plain)
+        } catch (e: Exception) {
+            DecryptBytesResult.WrongPasswordOrCorrupted
+        }
+    }
 }

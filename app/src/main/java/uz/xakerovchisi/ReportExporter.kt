@@ -45,6 +45,10 @@ object ReportExporter {
         y += 36
         val meta = "Shakllantirilgan: ${fmt(System.currentTimeMillis())}  ·  Jami hodisalar: ${events.size}"
         canvas.drawText(meta, MARGIN.toFloat(), y, metaPaint)
+        y += 16
+        val device = "Qurilma: ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}  ·  " +
+            "Android ${android.os.Build.VERSION.RELEASE}"
+        canvas.drawText(device, MARGIN.toFloat(), y, metaPaint)
         y += 24
 
         for (e in events) {
