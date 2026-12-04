@@ -3,7 +3,7 @@
 Android himoya ilovasi: telefon yordamida xakerlarni va shubhali faoliyatni aniqlaydi.
 
 ## Bo'limlar
-- **Tuzoq (honeypot):** soxta SSH/Telnet/HTTP/ADB portlarini ochadi, ulanishga uringan IP'ni, uning
+- **Tuzoq (honeypot):** soxta SSH/Telnet/HTTP/ADB/MySQL/RDP/Redis/FTP portlarini ochadi, ulanishga uringan IP'ni, uning
   taxminiy joylashuvini (mamlakat/shahar, ipapi.co orqali) va necha marta urinishini qayd etadi; 3+ marta
   urinishlar "XAVFLI IP" deb belgilanadi. Telefon xotirasida jozibador nomli "o'lja" (canary) fayllar
   turadi — ularga kimdir tegsa (ochsa, o'chirsa, ko'chirsa) darhol ogohlantirish keladi. Batareya
@@ -13,7 +13,9 @@ Android himoya ilovasi: telefon yordamida xakerlarni va shubhali faoliyatni aniq
   qurilma chiqsa ogohlantiradi. Telefon hozir (bizning DNS kuzatuvimizdan boshqa) VPN orqali
   ulangan bo'lsa, shuni ham ko'rsatadi. DNS kuzatuvi yoqilgan bo'lsa, telefon qaysi domenlarga
   so'rov yuborgani (bloklangan yoki yo'q, imkon bo'lsa — qaysi ilova tomonidan, Android 10+ da)
-  ro'yxat qilib ko'rsatiladi.
+  ro'yxat qilib ko'rsatiladi. Tarmoqda ARP spoofing (birov o'zini boshqa qurilma, masalan router,
+  sifatida ko'rsatishi) belgisi — bitta MAC manzil bir nechta IP uchun javob berayotgani —
+  aniqlansa, alohida ogohlantiradi.
 - **Ilovalar:** xavfli ruxsatlar, maxsus imkoniyatlar, yashirin va rasmiy do'kondan tashqari ilovalar.
   Alohida e'tibor bilan — mikrofon, qo'ng'iroqlar tarixi yoki SMS'ga kira oladigan, va shu bilan birga
   yashirin/ishonchsiz manbadan o'rnatilgan ilova topilsa — "suhbat/SMS kuzatuvi xavfi" ogohlantirishi
@@ -29,18 +31,23 @@ Android himoya ilovasi: telefon yordamida xakerlarni va shubhali faoliyatni aniq
   so'rovlarini (domen nomlarini) blokdan chiqarish/blokdash tugmasi bor — bu faqat DNS kuzatuvi
   yoqilganda ishlaydi va faqat domen orqali ulanishni to'xtatadi (to'g'ridan-to'g'ri IP orqali
   ulanishni to'xtata olmaydi — bu telefon ilovasi doirasida halol qila oladigan narsa shu).
-- **APK:** biror kimdir yuborgan APK yoki boshqa faylni VirusTotal (60+ antivirus) orqali tekshiradi.
-  Faylni ilova ichidan tanlash mumkin, yoki boshqa ilovadan (Telegram, fayl menejeri) to'g'ridan-to'g'ri
-  "Ulashish" orqali yuborish mumkin. Bepul VirusTotal API kalit kerak (virustotal.com > Profil > API Key).
+- **APK:** biror kimdir yuborgan APK yoki boshqa faylni VirusTotal (60+ antivirus) orqali tekshiradi —
+  har bir antivirus turi (zararli/shubhali/toza/aniqlanmagan) alohida ko'rsatiladi, va VirusTotal
+  saytidagi to'liq hisobotga havola beriladi. Faylni ilova ichidan tanlash mumkin, yoki boshqa
+  ilovadan (Telegram, fayl menejeri) to'g'ridan-to'g'ri "Ulashish" orqali yuborish mumkin. Bepul
+  VirusTotal API kalit kerak (virustotal.com > Profil > API Key).
 - **Havola:** SMS/Telegram orqali kelgan shubhali havolani (yoki QR kodni kamera bilan skanerlab) fishing/
-  zararli sayt ekanini VirusTotal orqali tekshiradi — bir xil API kalit ishlatiladi.
-- **Log:** server loglarini tahlil qilib, hujumchi IP'larni topadi.
-- **Hisob:** qurilma "root" qilinganmi (tizim ustidan to'liq nazorat olinganmi) — buning ilovaning
-  himoya kafolatlariga (masalan, Shifr bo'limiga) qanday ta'sir qilishi tushuntirilgan holda —
-  tekshiradi; email manzilingiz avvalgi ma'lumot sizishlarida (data breach) chiqqan-chiqmaganini
-  tekshiradi, ijtimoiy muhandislik/fishingga qarshi xavfsizlik maslahatlarini ko'rsatadi, parolingiz
-  qanchalik mustahkamligini va taxminan qancha vaqtda buzilishi mumkinligini (telefon ichida, hech
-  qayerga yubormasdan) baholaydi, va DNS kuzatuvi uchun bloklash ro'yxatini boshqarish imkonini beradi.
+  zararli sayt ekanini VirusTotal orqali tekshiradi (batafsil natija + VirusTotal saytiga havola bilan)
+  — bir xil API kalit ishlatiladi.
+- **Log:** server loglarini tahlil qilib, hujumchi IP'larni topadi (SQL in'eksiya, XSS, buyruq
+  kiritish, Log4Shell, XXE, SSRF kabi hujum izlarini aniqlaydi).
+- **Hisob:** telefon ekrani qulflanganmi (PIN/parol/barmoq izi) tekshiradi; qurilma "root" qilinganmi
+  (tizim ustidan to'liq nazorat olinganmi) — buning ilovaning himoya kafolatlariga (masalan, Shifr
+  bo'limiga) qanday ta'sir qilishi tushuntirilgan holda — tekshiradi; email manzilingiz avvalgi
+  ma'lumot sizishlarida (data breach) chiqqan-chiqmaganini tekshiradi, ijtimoiy muhandislik/fishingga
+  qarshi xavfsizlik maslahatlarini ko'rsatadi, parolingiz qanchalik mustahkamligini va taxminan qancha
+  vaqtda buzilishi mumkinligini (telefon ichida, hech qayerga yubormasdan) baholaydi, va DNS kuzatuvi
+  uchun bloklash ro'yxatini boshqarish imkonini beradi.
 - **Chiquvchi DNS kuzatuvi (tajriba, Tuzoq bo'limida):** mobil internetda ham ishlaydi — telefon ichidagi
   biror dastur bloklash ro'yxatidagi domenga ulanishga urinsa, rad etadi va ogohlantiradi. Shubhali
   ko'rinadigan domen (brend taqlidi, g'alati kengaytma, tasodifiy nom, yoki lotin harflariga o'xshash
@@ -48,11 +55,12 @@ Android himoya ilovasi: telefon yordamida xakerlarni va shubhali faoliyatni aniq
   rejimida) tekshiradi va faqat xavf **tasdiqlangandan** keyin (kamida 2 ta antivirus "malicious" deb
   belgilasa) bloklaydi — shunchaki g'alati nom uchun bloklamaydi. Boshqa barcha trafik odatdagidek
   ishlashda davom etadi.
-- **Jurnal:** barcha hodisalar, Telegram ogohlantirish sozlamasi, va hodisalarni PDF hisobot qilib
-  saqlash/ulashish (hisobotda qurilma modeli va Android versiyasi ham ko'rsatiladi, dalil sifatida
-  foydalanish uchun).
-- **Shifr:** ikkovlashib kelishilgan parol asosida xabar matnini (yoki butun faylni — rasm, hujjat va
-  h.k., 15MB gacha) AES-256 bilan shifrlaydi/deshifrlaydi — SMS, Telegram yoki boshqa joy orqali
+- **Jurnal:** barcha hodisalar (darajasi bo'yicha — hammasi/ogohlantirish+/faqat xavfli — filtrlash
+  mumkin), Telegram ogohlantirish sozlamasi, va hodisalarni PDF hisobot qilib saqlash/ulashish
+  (hisobotda qurilma modeli va Android versiyasi ham ko'rsatiladi, dalil sifatida foydalanish uchun).
+- **Shifr:** ikkovlashib kelishilgan parol asosida (yoki ilova ichida yaratilgan kuchli tasodifiy
+  parol bilan) xabar matnini (yoki butun faylni — rasm, hujjat va h.k., 15MB gacha) AES-256 bilan
+  shifrlaydi/deshifrlaydi — SMS, Telegram yoki boshqa joy orqali
   yuborishdan oldin. Faqat parolni biladigan tomon o'qiy oladi; parol noto'g'ri yoki matn/fayl
   o'zgartirilgan bo'lsa, deshifrlash buni aniq xato sifatida ko'rsatadi (hech qachon buzilgan
   matnni/faylni "to'g'ri" deb ko'rsatmaydi). Bu faqat mazmunni yashiradi — kim kimga yozgani (SMS

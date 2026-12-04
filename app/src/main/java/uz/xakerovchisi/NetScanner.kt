@@ -60,6 +60,31 @@ object NetScanner {
         return null
     }
 
+    /**
+     * Potensial ARP spoofing (MITM) belgisi: bir xil MAC manzil bir nechta TURLI IP uchun
+     * ko'rinishi — odatda biror qurilma (hujumchi) o'zini boshqa qurilma (masalan, router)
+     * sifatida ko'rsatishga urinayotganining belgisi bo'lishi mumkin (100% kafolat emas —
+     * ba'zi routerlar/virtual interfeyslar ham shunday ko'rinishi mumkin).
+     */
+    fun suspiciousDuplicateMacs(): Map<String, List<String>> {
+        val map = HashMap<String, MutableList<String>>()
+        try {
+            val lines = java.io.File("/proc/net/arp").readLines()
+            for (line in lines.drop(1)) {
+                val parts = line.trim().split(Regex("\\s+"))
+                if (parts.size >= 4) {
+                    val ip = parts[0]
+                    val mac = parts[3]
+                    if (mac != "00:00:00:00:00:00") {
+                        map.getOrPut(mac) { ArrayList() }.add(ip)
+                    }
+                }
+            }
+        } catch (e: Exception) {
+        }
+        return map.filter { it.value.size > 1 }
+    }
+
     private fun alive(ip: String): Boolean {
         try {
             if (InetAddress.getByName(ip).isReachable(250)) return true

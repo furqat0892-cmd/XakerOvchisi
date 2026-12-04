@@ -86,12 +86,14 @@ class MainActivity : Activity() {
     private var pendingFileBytes: ByteArray? = null
     private var pendingFileIsEncrypt = false
     private var pendingFileName: String? = null
+    private var journalMinSeverity = 0 // 0=hammasi, 2=ogohlantirish+, 3=faqat xavfli
     private val VPN_REQUEST_CODE = 99
     private var lastLog: List<Finding>? = null
     private var vtBusy = false
     private var vtStage = ""
     private var vtFileName: String? = null
     private var vtResult: VtOutcome.Found? = null
+    private var vtHash: String? = null
     private var vtError: String? = null
     private var vtNotFound = false
     private var vtTooLarge = false
@@ -520,6 +522,26 @@ class MainActivity : Activity() {
                     )
                 )
             }
+            val dupMacs = try { NetScanner.suspiciousDuplicateMacs() } catch (e: Exception) { emptyMap() }
+            if (dupMacs.isNotEmpty()) {
+                items.add(
+                    card(
+                        tv("⚠️ Ehtimoliy ARP spoofing (MITM) belgisi", 14f, RED, true),
+                        tv(
+                            "Bir xil tarmoq qurilmasi (MAC manzil) bir nechta TURLI IP manzil uchun javob " +
+                                "berayotganini aniqladim. Bu ko'pincha birov tarmoqda o'zini router yoki " +
+                                "boshqa qurilma sifatida ko'rsatib, trafikni o'rtadan tinglashga " +
+                                "(man-in-the-middle) urinayotganining belgisi bo'lishi mumkin (lekin ba'zi " +
+                                "routerlar/virtual tarmoqlarda ham tabiiy uchraydi, 100% kafolat emas).",
+                            12f, MUTED
+                        ),
+                        tv(
+                            dupMacs.entries.joinToString("\n") { (mac, ips) -> "$mac → ${ips.joinToString(", ")}" },
+                            11f, RED
+                        )
+                    )
+                )
+            }
             items.add(btn("Hozirgilarni ishonchli deb belgilash", GRAY) {
                 getSharedPreferences("settings", MODE_PRIVATE).edit()
                     .putStringSet("trusted", found.map { it.ip }.toSet()).apply()
@@ -535,6 +557,25 @@ class MainActivity : Activity() {
                     )
                 )
             )
+        }
+
+        val dupMacs = try { NetScanner.suspiciousDuplicateMacs() } catch (e: Exception) { emptyMap() }
+        if (dupMacs.isNotEmpty()) {
+            for ((mac, ips) in dupMacs) {
+                items.add(
+                    card(
+                        tv("⚠️ Shubhali: bitta MAC, bir nechta IP", 14f, RED, true),
+                        tv(
+                            "MAC $mac quyidagi IP manzillar uchun javob bermoqda: ${ips.joinToString(", ")}. " +
+                                "Bu — tarmog'ingizda birov o'zini boshqa qurilma (masalan, router) sifatida " +
+                                "ko'rsatishga (ARP spoofing / MITM) urinayotganining belgisi bo'lishi mumkin " +
+                                "(lekin ba'zan oddiy virtual interfeyslar ham shunday ko'rinadi — 100% " +
+                                "kafolat emas). Shubha kuchli bo'lsa, Wi-Fi parolini almashtiring.",
+                            12f, MUTED
+                        )
+                    )
+                )
+            }
         }
 
         val domains = try { DomainLog.all(this) } catch (e: Exception) { emptyList() }
@@ -912,7 +953,7 @@ class MainActivity : Activity() {
             val r = vtResult
             val err = vtError
             when {
-                r != null -> items.add(vtResultCard(name, r))
+                r != null -> items.add(vtResultCard(name, r, vtHash))
                 err != null -> items.add(card(tv(name, 14f, TEXT, true), tv(err, 13f, RED)))
                 vtNotFound -> {
                     items.add(
@@ -946,7 +987,7 @@ class MainActivity : Activity() {
         return page(items)
     }
 
-    private fun vtResultCard(name: String, r: VtOutcome.Found): View {
+    private fun vtResultCard(name: String, r: VtOutcome.Found, hash: String?): View {
         val total = r.malicious + r.suspicious + r.harmless + r.undetected
         val danger = r.malicious > 0
         val warn = !danger && r.suspicious > 0
@@ -956,11 +997,29 @@ class MainActivity : Activity() {
             warn -> "Shubhali: ${r.suspicious}/$total dastur shubhali deb topdi"
             else -> "Zararli topilmadi ($total tekshiruvdan)"
         }
+        val breakdown = "Zararli: ${r.malicious}  ·  Shubhali: ${r.suspicious}  ·  " +
+            "Toza: ${r.harmless}  ·  Aniqlanmagan: ${r.undetected}"
         val views = ArrayList<View>()
         views.add(tv(name, 14f, TEXT, true))
         views.add(tv(verdict, 15f, color, true))
+        views.add(tv(breakdown, 11f, MUTED))
         if (r.names.isNotEmpty()) views.add(tv("Ma'lum nomlari: " + r.names.joinToString(", "), 12f, MUTED))
-        return card(*views.toTypedArray())
+        val c = card(*views.toTypedArray())
+        if (!hash.isNullOrEmpty()) {
+            val linkBtn = btn("To'liq hisobotni VirusTotal saytida ko'rish", GRAY) {
+                try {
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.virustotal.com/gui/file/$hash")))
+                } catch (e: Exception) {
+                    toast("Havolani ochib bo'lmadi")
+                }
+            }
+            val lp = LinearLayout.LayoutParams(-1, dp(40))
+            lp.setMargins(0, dp(8), 0, 0)
+            linkBtn.layoutParams = lp
+            linkBtn.textSize = 12f
+            c.addView(linkBtn)
+        }
+        return c
     }
 
     private fun vtKeyDialog() {
@@ -1025,6 +1084,7 @@ class MainActivity : Activity() {
                 }
                 return@thread
             }
+            vtHash = hash
             runOnUiThread {
                 vtStage = "VirusTotal'dan so'ralmoqda..."
                 if (current == 3) show(3)
@@ -1169,7 +1229,22 @@ class MainActivity : Activity() {
             warn -> "Shubhali: ${r.suspicious}/$total dastur shubhali deb topdi"
             else -> "Xavfsiz ko'rinadi ($total tekshiruvdan)"
         }
-        return card(tv(url, 13f, TEXT, true), tv(verdict, 15f, color, true))
+        val breakdown = "Zararli: ${r.malicious}  ·  Shubhali: ${r.suspicious}  ·  Toza: ${r.harmless}"
+        val c = card(tv(url, 13f, TEXT, true), tv(verdict, 15f, color, true), tv(breakdown, 11f, MUTED))
+        val linkBtn = btn("VirusTotal saytida qidirish", GRAY) {
+            try {
+                val q = java.net.URLEncoder.encode(url, "UTF-8")
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.virustotal.com/gui/search/$q")))
+            } catch (e: Exception) {
+                toast("Havolani ochib bo'lmadi")
+            }
+        }
+        val lp = LinearLayout.LayoutParams(-1, dp(40))
+        lp.setMargins(0, dp(8), 0, 0)
+        linkBtn.layoutParams = lp
+        linkBtn.textSize = 12f
+        c.addView(linkBtn)
+        return c
     }
 
     private fun pickQr() {
@@ -1402,6 +1477,25 @@ class MainActivity : Activity() {
         val items = ArrayList<View>()
         items.add(tv("🧠 Hisob xavfsizligi", 20f, ACC_HISOB, true))
 
+        val keyguard = try {
+            (getSystemService(KEYGUARD_SERVICE) as? android.app.KeyguardManager)?.isDeviceSecure
+        } catch (e: Exception) {
+            null
+        }
+        if (keyguard == false) {
+            items.add(
+                card(
+                    tv("⚠️ Telefon ekrani qulfsiz (PIN/parol/barmoq izi yo'q)", 14f, RED, true),
+                    tv(
+                        "Agar telefoningiz qo'ldan ketsa yoki birov qo'liga olib qolsa, hech qanday " +
+                            "to'siqsiz hamma narsaga kira oladi. Sozlamalar > Ekran qulfi orqali PIN, " +
+                            "parol yoki barmoq izi qo'yishni tavsiya qilamiz.",
+                        12f, MUTED
+                    )
+                )
+            )
+        }
+
         val root = try { RootCheck.check(this) } catch (e: Exception) { null }
         if (root != null) {
             if (root.rooted) {
@@ -1620,7 +1714,24 @@ class MainActivity : Activity() {
             EventLog.clear(this)
             show(7)
         })
-        val ev = EventLog.all(this)
+
+        val filterRow = LinearLayout(this)
+        filterRow.orientation = LinearLayout.HORIZONTAL
+        val filterOptions = listOf(0 to "Hammasi", 2 to "Ogohlantirish+", 3 to "Faqat xavfli")
+        for ((value, label) in filterOptions) {
+            val fb = btn(label, if (journalMinSeverity == value) ACC_JURNAL else GRAY) {
+                journalMinSeverity = value
+                show(7)
+            }
+            val lp = LinearLayout.LayoutParams(0, dp(40), 1f)
+            lp.setMargins(if (value == 0) 0 else dp(4), 0, if (value == 3) 0 else dp(4), dp(10))
+            fb.layoutParams = lp
+            fb.textSize = 11f
+            filterRow.addView(fb)
+        }
+        items.add(filterRow)
+
+        val ev = EventLog.all(this).filter { it.severity >= journalMinSeverity }
         if (ev.isEmpty()) items.add(tv("Jurnal bo'sh.", 13f, MUTED))
         for (e in ev.take(100)) items.add(eventRow(e))
         return page(items)
@@ -1657,6 +1768,12 @@ class MainActivity : Activity() {
         passLp.setMargins(0, 0, 0, dp(10))
         passInput.layoutParams = passLp
         items.add(passInput)
+        items.add(btn("🎲 Kuchli parol yaratish", GRAY) {
+            val generated = generateStrongPassword()
+            passInput.setText(generated)
+            cryptoPass = generated
+            toast("Yaratildi — buni suhbatdoshingizga xavfsiz yo'l bilan (shaxsan, yoki boshqa kanal orqali) ayting, shu suhbat orqali emas")
+        })
 
         val msgInput = EditText(this)
         msgInput.hint = "Xabar matni (shifrlash uchun) yoki shifrlangan matn (deshifrlash uchun)"
@@ -1791,6 +1908,12 @@ class MainActivity : Activity() {
         items.add(fileRow)
 
         return page(items)
+    }
+
+    private fun generateStrongPassword(): String {
+        val chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#%^&*"
+        val random = java.security.SecureRandom()
+        return (1..16).map { chars[random.nextInt(chars.length)] }.joinToString("")
     }
 
     private fun pickFileSource(uri: Uri, isEncrypt: Boolean) {

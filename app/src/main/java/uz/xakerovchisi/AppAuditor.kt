@@ -345,6 +345,18 @@ object AppAuditor {
                         "ko'rsatish uchun ishlatiladi"
                 )
             }
+            // Eski "targetSdkVersion" (masalan 22 va pastroq) ilova zamonaviy Android'ning
+            // runtime ruxsat so'rash tizimini chetlab o'tishga (ruxsatlarni o'rnatishda avtomatik
+            // olishga) urinib ko'rishi mumkin — bu ko'plab zararli dasturlarning keng tarqalgan
+            // hiylasi. Yolg'iz o'zi xavf emas (ko'p eski, lekin halol ilovalar ham bor), lekin
+            // ishonchsiz manba yoki boshqa shubhali ruxsatlar bilan birga bo'lsa, qo'shimcha signal.
+            if (score > 0 && ai.targetSdkVersion in 1..22) {
+                score += 2
+                reasons.add(
+                    "Juda eski Android versiyasiga mo'ljallangan (targetSdk ${ai.targetSdkVersion}) — " +
+                        "bu zamonaviy ruxsat so'rash tizimini chetlab o'tish uchun ishlatilishi mumkin"
+                )
+            }
             // Mikrofon/qo'ng'iroq/SMS'ga kirish o'zi bilan hali josuslik emas (ko'p qonuniy ilova
             // shu ruxsatlarni so'raydi) — lekin shu bilan birga yashirin yoki ishonchsiz manbadan
             // o'rnatilgan, yoki maxsus imkoniyat/qurilma admin huquqiga ega bo'lsa, odamni haqiqatan

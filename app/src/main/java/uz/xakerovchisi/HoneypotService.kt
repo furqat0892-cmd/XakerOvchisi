@@ -26,13 +26,18 @@ class HoneypotService : Service() {
         8022 to "SSH",
         8080 to "HTTP",
         8888 to "HTTP",
-        5555 to "ADB"
+        5555 to "ADB",
+        3306 to "MySQL",
+        3389 to "RDP",
+        6379 to "Redis",
+        2121 to "FTP"
     )
 
     private val banners = mapOf(
         2222 to "SSH-2.0-OpenSSH_8.9p1 Ubuntu-3\r\n",
         8022 to "SSH-2.0-OpenSSH_7.4\r\n",
-        2323 to "login: "
+        2323 to "login: ",
+        2121 to "220 FTP server ready\r\n"
     )
 
     private val sockets = ArrayList<ServerSocket>()

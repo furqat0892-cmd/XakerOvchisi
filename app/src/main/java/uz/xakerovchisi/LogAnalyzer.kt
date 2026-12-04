@@ -18,7 +18,10 @@ object LogAnalyzer {
         "Katalog bo'ylab kirish" to r("\\.\\./|%2e%2e|/etc/passwd|/etc/shadow|boot\\.ini"),
         "XSS" to r("<script|%3cscript|onerror=|javascript:"),
         "Skaner / zaif joy qidirish" to r("wp-login|xmlrpc\\.php|phpmyadmin|/\\.env|/\\.git|wp-admin|cgi-bin|shell\\.php|eval-stdin|nikto|sqlmap|masscan|nmap|zgrab"),
-        "Buyruq kiritish" to r(";\\s*(cat|wget|curl|bash|sh)\\s|\\|\\s*(sh|bash)\\b")
+        "Buyruq kiritish" to r(";\\s*(cat|wget|curl|bash|sh)\\s|\\|\\s*(sh|bash)\\b"),
+        "Log4Shell (JNDI)" to r("\\$\\{jndi:(ldap|rmi|dns|iiop)"),
+        "XXE (XML orqali)" to r("<!entity|<!doctype[^>]*entity|system\\s+[\"']file:"),
+        "SSRF urinishi" to r("169\\.254\\.169\\.254|metadata\\.google|file://|gopher://|dict://")
     )
 
     private class Acc {
