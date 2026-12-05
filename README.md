@@ -67,6 +67,15 @@ Android himoya ilovasi: telefon yordamida xakerlarni va shubhali faoliyatni aniq
   orqali yuborilsa) operatorga baribir ko'rinishi mumkin; ovozli qo'ng'iroqni shifrlamaydi (buning
   uchun Signal kabi tayyor, tekshirilgan ilovalardan foydalanish tavsiya etiladi).
 
+## Kirish animatsiyasi
+Dastur ochilganda 10 soniyalik kirish animatsiyasi ko'rsatiladi: ekran mayda nurli
+zarrachalardan kapyushon kiygan odam siluetini hosil qiladi, bir lahza shu holatda
+turib "I will find you 😏" matnini ko'rsatadi, so'ng yana zarrachalarga aylanib
+tarqaladi, va avtomatik asosiy ekranga o'tadi. Bu — umumiy (generik) siluet, hech
+qaysi haqiqiy odam yoki tanilgan belgiga o'xshatilmagan. Matn "kulgi" effektini
+emoji orqali bildiradi — ovozli kulgi yaratilmagan (buni ishonchli tarzda sun'iy
+tarzda yasab bo'lmaydi).
+
 ## APK olish
 1. Fayllarni yangi GitHub repozitoriyga yuklang (`main` branch).
 2. GitHub > Actions > "Build APK" ishga tushadi.
