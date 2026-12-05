@@ -238,14 +238,38 @@ class MainActivity : Activity() {
         return g
     }
 
-    private fun card(vararg views: View): LinearLayout {
+    private fun boxStroke(color: Int, radius: Int, strokeColor: Int, strokeDp: Int = 1): GradientDrawable {
+        val g = box(color, radius)
+        g.setStroke(dp(strokeDp), strokeColor)
+        return g
+    }
+
+    /** Kartaning chap chetiga ingichka rang chizig'i (bo'lim rangiga mos) — bo'limni ajratib turadi. */
+    private fun card(vararg views: View): LinearLayout = card(null, *views)
+
+    private fun card(accent: Int?, vararg views: View): LinearLayout {
+        val inner = LinearLayout(this)
+        inner.orientation = LinearLayout.VERTICAL
+        for (v in views) inner.addView(v)
+        val innerLp = LinearLayout.LayoutParams(-1, -2)
+        inner.layoutParams = innerLp
+
         val c = LinearLayout(this)
-        c.orientation = LinearLayout.VERTICAL
-        c.background = box(CARD, 12)
-        c.setPadding(dp(14), dp(12), dp(14), dp(12))
-        for (v in views) c.addView(v)
+        c.orientation = LinearLayout.HORIZONTAL
+        c.background = boxStroke(CARD, 14, Color.parseColor("#2B3540"))
+        c.elevation = dp(2).toFloat()
+        c.setPadding(dp(14), dp(13), dp(14), dp(13))
+        if (accent != null) {
+            val stripe = View(this)
+            stripe.setBackgroundColor(accent)
+            val slp = LinearLayout.LayoutParams(dp(3), -1)
+            slp.setMargins(0, 0, dp(12), 0)
+            stripe.layoutParams = slp
+            c.addView(stripe)
+        }
+        c.addView(inner)
         val lp = LinearLayout.LayoutParams(-1, -2)
-        lp.setMargins(0, 0, 0, dp(10))
+        lp.setMargins(0, 0, 0, dp(12))
         c.layoutParams = lp
         return c
     }
@@ -255,9 +279,11 @@ class MainActivity : Activity() {
         b.text = label
         b.isAllCaps = false
         b.setTextColor(Color.WHITE)
-        b.background = box(color, 10)
+        b.setTypeface(null, Typeface.BOLD)
+        b.background = box(color, 12)
+        b.elevation = dp(1).toFloat()
         b.setOnClickListener { onClick() }
-        val lp = LinearLayout.LayoutParams(-1, dp(48))
+        val lp = LinearLayout.LayoutParams(-1, dp(50))
         lp.setMargins(0, 0, 0, dp(10))
         b.layoutParams = lp
         return b
@@ -528,11 +554,9 @@ class MainActivity : Activity() {
                     card(
                         tv("⚠️ Ehtimoliy ARP spoofing (MITM) belgisi", 14f, RED, true),
                         tv(
-                            "Bir xil tarmoq qurilmasi (MAC manzil) bir nechta TURLI IP manzil uchun javob " +
-                                "berayotganini aniqladim. Bu ko'pincha birov tarmoqda o'zini router yoki " +
-                                "boshqa qurilma sifatida ko'rsatib, trafikni o'rtadan tinglashga " +
-                                "(man-in-the-middle) urinayotganining belgisi bo'lishi mumkin (lekin ba'zi " +
-                                "routerlar/virtual tarmoqlarda ham tabiiy uchraydi, 100% kafolat emas).",
+                            "Bitta qurilma (MAC) bir nechta IP manzil uchun javob bermoqda — birov " +
+                                "o'zini router sifatida ko'rsatib trafikni tinglashga (MITM) urinayotgan " +
+                                "bo'lishi mumkin. Taxminiy belgi.",
                             12f, MUTED
                         ),
                         tv(
@@ -762,13 +786,9 @@ class MainActivity : Activity() {
                     card(
                         tv("⚠️ Suhbat/SMS kuzatuvi xavfi", 15f, RED, true),
                         tv(
-                            "${spySuspects.size} ta ilova mikrofon, qo'ng'iroq yoki SMS ma'lumotlariga kira oladi " +
-                                "va shu bilan birga yashirin yoki ishonchsiz tarzda o'rnatilgan — bu ularni " +
-                                "suhbatlar yoki xabarlarni kuzatish uchun ishlatilishi mumkinligini bildiradi. " +
-                                "Diqqat: bu uchinchi shaxsni ANIQLAMAYDI va tarmoq/operator darajasidagi " +
-                                "tinglovni ko'rsatmaydi — faqat telefondagi ilovalar ruxsatlarini tekshiradi. " +
-                                "O'zingiz o'rnatmagan yoki tanimaydigan ilova bo'lsa, pastdagi ro'yxatdan uni " +
-                                "o'chirib tashlashni ko'rib chiqing.",
+                            "${spySuspects.size} ta ilova mikrofon/qo'ng'iroq/SMS'ga kira oladi va yashirin yoki " +
+                                "ishonchsiz tarzda o'rnatilgan. Faqat ruxsatlar asosidagi taxmin — kimnidir " +
+                                "tingladi deb isbotlamaydi. Tanimasangiz, pastdagi ro'yxatdan o'chirishni ko'rib chiqing.",
                             12f, MUTED
                         )
                     )
