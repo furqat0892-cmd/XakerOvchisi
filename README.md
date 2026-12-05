@@ -68,13 +68,10 @@ Android himoya ilovasi: telefon yordamida xakerlarni va shubhali faoliyatni aniq
   uchun Signal kabi tayyor, tekshirilgan ilovalardan foydalanish tavsiya etiladi).
 
 ## Kirish animatsiyasi
-Dastur ochilganda 10 soniyalik kirish animatsiyasi ko'rsatiladi: ekran mayda nurli
-zarrachalardan kapyushon kiygan odam siluetini hosil qiladi, bir lahza shu holatda
-turib "I will find you 😏" matnini ko'rsatadi, so'ng yana zarrachalarga aylanib
-tarqaladi, va avtomatik asosiy ekranga o'tadi. Bu — umumiy (generik) siluet, hech
-qaysi haqiqiy odam yoki tanilgan belgiga o'xshatilmagan. Matn "kulgi" effektini
-emoji orqali bildiradi — ovozli kulgi yaratilmagan (buni ishonchli tarzda sun'iy
-tarzda yasab bo'lmaydi).
+Dastur ochilganda ~9 soniyalik kirish animatsiyasi ko'rsatiladi: ekran mayda nurli
+zarrachalardan "XAKER OVCHISI" va "I will find you..." yozuvlarini hosil qiladi,
+bir lahza shu holatda turib, so'ng xuddi yulduz portlagandek har tomonga sochilib
+ketadi va avtomatik asosiy ekranga o'tadi. Hozircha faqat vizual (ovozsiz).
 
 ## APK olish
 1. Fayllarni yangi GitHub repozitoriyga yuklang (`main` branch).

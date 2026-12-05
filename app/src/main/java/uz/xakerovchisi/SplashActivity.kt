@@ -31,7 +31,7 @@ class SplashActivity : Activity() {
                 )
         }
 
-        val view = ParticleFigureView(this)
+        val view = ParticleTextView(this)
         view.onFinished = { goToMain() }
         setContentView(view)
     }
