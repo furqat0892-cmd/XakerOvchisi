@@ -115,7 +115,7 @@ class ParticleTextView @JvmOverloads constructor(
                     delay = rnd.nextFloat() * 0.35f,
                     dur = 0.6f + rnd.nextFloat() * 0.4f,
                     edelay = rnd.nextFloat() * 0.12f,
-                    size = 2.6f + rnd.nextFloat() * 2.6f
+                    size = 3.4f + rnd.nextFloat() * 3.0f
                 )
             )
         }
@@ -145,7 +145,7 @@ class ParticleTextView @JvmOverloads constructor(
         val pixels = IntArray(w * h)
         bmp.getPixels(pixels, 0, w, 0, 0, w, h)
         val pts = ArrayList<Pair<Float, Float>>()
-        val step = max(2, (sqrt((w * h).toDouble()) / 160).toInt())
+        val step = max(2, (sqrt((w * h).toDouble()) / 220).toInt())
         val rnd = Random(7)
         for (yy in 0 until h step step) {
             for (xx in 0 until w step step) {
@@ -181,7 +181,7 @@ class ParticleTextView @JvmOverloads constructor(
         }
 
         if (phase <= 2) {
-            val glowAlpha = if (phase == 1) progress * 0.4f else 0.4f
+            val glowAlpha = if (phase == 1) progress * 0.55f else 0.55f
             bgGlowPaint.shader = RadialGradient(
                 centerX, centerY, height * 0.42f,
                 Color.argb((glowAlpha * 255).toInt().coerceIn(0, 255), 80, 190, 255),
@@ -220,10 +220,10 @@ class ParticleTextView @JvmOverloads constructor(
                     else -> continue
                 }
 
-                glowPaint.alpha = (255 * 0.35f * alpha).toInt().coerceIn(0, 255)
-                canvas.drawCircle(x, y, pt.size * 2.6f * sizeMul, glowPaint)
-                dotPaint.alpha = (255 * 0.95f * alpha).toInt().coerceIn(0, 255)
-                canvas.drawCircle(x, y, pt.size * 0.85f * sizeMul, dotPaint)
+                glowPaint.alpha = (255 * 0.55f * alpha).toInt().coerceIn(0, 255)
+                canvas.drawCircle(x, y, pt.size * 3.0f * sizeMul, glowPaint)
+                dotPaint.alpha = (255 * alpha).toInt().coerceIn(0, 255)
+                canvas.drawCircle(x, y, pt.size * 1.05f * sizeMul, dotPaint)
             }
         }
 
