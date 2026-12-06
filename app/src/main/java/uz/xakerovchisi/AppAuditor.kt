@@ -63,8 +63,39 @@ object AppExclusions {
     }
 }
 
+/**
+ * Har bir ilova oxirgi marta tekshirilganda qaysi "xavfli" ruxsatlarga ega bo'lgani
+ * saqlanadi — shunda keyingi tekshiruvda yangi qo'shilgan xavfli ruxsat (masalan,
+ * ilova yangilanishdan keyin birdan SMS yoki mikrofonga kirish huquqini olsa)
+ * alohida ogohlantirish sifatida aniqlanadi.
+ */
+object PermissionHistory {
+    private const val PREFS = "perm_history"
+
+    fun previous(ctx: Context, pkg: String): Set<String> {
+        val p = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        return p.getStringSet(pkg, emptySet()) ?: emptySet()
+    }
+
+    fun update(ctx: Context, pkg: String, current: Set<String>) {
+        val p = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        p.edit().putStringSet(pkg, HashSet(current)).apply()
+    }
+}
+
 /** O'rnatilgan ilovalarni xavfli sozlamalar va ruxsatlar bo'yicha tekshiradi. */
 object AppAuditor {
+
+    private val watchedPerms = setOf(
+        "android.permission.READ_SMS",
+        "android.permission.RECEIVE_SMS",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.READ_CALL_LOG",
+        "android.permission.PROCESS_OUTGOING_CALLS",
+        "android.permission.CAMERA",
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.SYSTEM_ALERT_WINDOW"
+    )
 
     private val trustedStores = setOf(
         "com.android.vending",
@@ -322,6 +353,18 @@ object AppAuditor {
                 score += 1
                 reasons.add("Kamera, mikrofon va aniq joylashuv ruxsatlari berilgan")
             }
+            val watchedGranted = granted.filter { it in watchedPerms }.toSet()
+            val prevWatched = PermissionHistory.previous(ctx, pkg)
+            val newlyGranted = watchedGranted - prevWatched
+            if (prevWatched.isNotEmpty() && newlyGranted.isNotEmpty()) {
+                score += 2
+                reasons.add(
+                    "⚠️ Ilova oxirgi tekshiruvdan beri YANGI xavfli ruxsat(lar) oldi: " +
+                        newlyGranted.joinToString(", ") { it.substringAfterLast('.') }
+                )
+            }
+            PermissionHistory.update(ctx, pkg, watchedGranted)
+
             val hiddenIcon = pm.getLaunchIntentForPackage(pkg) == null
             if (hiddenIcon) {
                 score += 2

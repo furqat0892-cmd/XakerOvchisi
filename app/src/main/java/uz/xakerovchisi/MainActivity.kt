@@ -244,30 +244,24 @@ class MainActivity : Activity() {
         return g
     }
 
-    /** Kartaning chap chetiga ingichka rang chizig'i (bo'lim rangiga mos) — bo'limni ajratib turadi. */
+    /** Kartaning tepasiga ingichka rang chizig'i (bo'lim rangiga mos) qo'yish mumkin. */
     private fun card(vararg views: View): LinearLayout = card(null, *views)
 
     private fun card(accent: Int?, vararg views: View): LinearLayout {
-        val inner = LinearLayout(this)
-        inner.orientation = LinearLayout.VERTICAL
-        for (v in views) inner.addView(v)
-        val innerLp = LinearLayout.LayoutParams(-1, -2)
-        inner.layoutParams = innerLp
-
         val c = LinearLayout(this)
-        c.orientation = LinearLayout.HORIZONTAL
+        c.orientation = LinearLayout.VERTICAL
         c.background = boxStroke(CARD, 14, Color.parseColor("#2B3540"))
         c.elevation = dp(2).toFloat()
         c.setPadding(dp(14), dp(13), dp(14), dp(13))
         if (accent != null) {
             val stripe = View(this)
             stripe.setBackgroundColor(accent)
-            val slp = LinearLayout.LayoutParams(dp(3), -1)
-            slp.setMargins(0, 0, dp(12), 0)
+            val slp = LinearLayout.LayoutParams(-1, dp(3))
+            slp.setMargins(0, 0, 0, dp(10))
             stripe.layoutParams = slp
             c.addView(stripe)
         }
-        c.addView(inner)
+        for (v in views) c.addView(v)
         val lp = LinearLayout.LayoutParams(-1, -2)
         lp.setMargins(0, 0, 0, dp(12))
         c.layoutParams = lp
@@ -344,7 +338,17 @@ class MainActivity : Activity() {
     private fun show(i: Int) {
         current = i
         handler.removeCallbacks(refresher)
-        tabButtons.forEachIndexed { k, b -> b.setTextColor(if (k == i) tabAccents[k] else MUTED) }
+        tabButtons.forEachIndexed { k, b ->
+            b.setTextColor(if (k == i) tabAccents[k] else MUTED)
+            b.background = if (k == i) {
+                val g = GradientDrawable()
+                g.setColor(Color.argb(38, Color.red(tabAccents[k]), Color.green(tabAccents[k]), Color.blue(tabAccents[k])))
+                g.cornerRadius = dp(10).toFloat()
+                g
+            } else {
+                null
+            }
+        }
         content.removeAllViews()
         content.addView(
             when (i) {
@@ -1024,6 +1028,7 @@ class MainActivity : Activity() {
         views.add(tv(verdict, 15f, color, true))
         views.add(tv(breakdown, 11f, MUTED))
         if (r.names.isNotEmpty()) views.add(tv("Ma'lum nomlari: " + r.names.joinToString(", "), 12f, MUTED))
+        if (!hash.isNullOrEmpty()) views.add(tv("SHA-256: $hash", 10f, MUTED))
         val c = card(*views.toTypedArray())
         if (!hash.isNullOrEmpty()) {
             val linkBtn = btn("To'liq hisobotni VirusTotal saytida ko'rish", GRAY) {

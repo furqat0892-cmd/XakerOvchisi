@@ -30,7 +30,9 @@ class HoneypotService : Service() {
         3306 to "MySQL",
         3389 to "RDP",
         6379 to "Redis",
-        2121 to "FTP"
+        2121 to "FTP",
+        4450 to "SMB",
+        5900 to "VNC"
     )
 
     private val banners = mapOf(

@@ -3,7 +3,7 @@
 Android himoya ilovasi: telefon yordamida xakerlarni va shubhali faoliyatni aniqlaydi.
 
 ## Bo'limlar
-- **Tuzoq (honeypot):** soxta SSH/Telnet/HTTP/ADB/MySQL/RDP/Redis/FTP portlarini ochadi, ulanishga uringan IP'ni, uning
+- **Tuzoq (honeypot):** soxta SSH/Telnet/HTTP/ADB/MySQL/RDP/Redis/FTP/SMB/VNC portlarini ochadi, ulanishga uringan IP'ni, uning
   taxminiy joylashuvini (mamlakat/shahar, ipapi.co orqali) va necha marta urinishini qayd etadi; 3+ marta
   urinishlar "XAVFLI IP" deb belgilanadi. Telefon xotirasida jozibador nomli "o'lja" (canary) fayllar
   turadi — ularga kimdir tegsa (ochsa, o'chirsa, ko'chirsa) darhol ogohlantirish keladi. Batareya
@@ -30,10 +30,14 @@ Android himoya ilovasi: telefon yordamida xakerlarni va shubhali faoliyatni aniq
   ogohlantiradi (xohlasa o'chirib qo'yish mumkin). Har bir shubhali ilova uchun uning DNS
   so'rovlarini (domen nomlarini) blokdan chiqarish/blokdash tugmasi bor — bu faqat DNS kuzatuvi
   yoqilganda ishlaydi va faqat domen orqali ulanishni to'xtatadi (to'g'ridan-to'g'ri IP orqali
-  ulanishni to'xtata olmaydi — bu telefon ilovasi doirasida halol qila oladigan narsa shu).
+  ulanishni to'xtata olmaydi — bu telefon ilovasi doirasida halol qila oladigan narsa shu). Har bir
+  ilovaning ruxsatlari oxirgi tekshiruvdan beri qanday o'zgargani kuzatiladi — agar ilova (masalan
+  yangilanishdan keyin) birdan yangi xavfli ruxsat (SMS, mikrofon, kamera va h.k.) olsa, bu alohida
+  ogohlantirish sifatida ko'rsatiladi.
 - **APK:** biror kimdir yuborgan APK yoki boshqa faylni VirusTotal (60+ antivirus) orqali tekshiradi —
-  har bir antivirus turi (zararli/shubhali/toza/aniqlanmagan) alohida ko'rsatiladi, va VirusTotal
-  saytidagi to'liq hisobotga havola beriladi. Faylni ilova ichidan tanlash mumkin, yoki boshqa
+  har bir antivirus turi (zararli/shubhali/toza/aniqlanmagan) alohida ko'rsatiladi, faylning SHA-256
+  хэshi ko'rsatiladi (dalil sifatida saqlash uchun), va VirusTotal saytidagi to'liq hisobotga havola
+  beriladi. Faylni ilova ichidan tanlash mumkin, yoki boshqa
   ilovadan (Telegram, fayl menejeri) to'g'ridan-to'g'ri "Ulashish" orqali yuborish mumkin. Bepul
   VirusTotal API kalit kerak (virustotal.com > Profil > API Key).
 - **Havola:** SMS/Telegram orqali kelgan shubhali havolani (yoki QR kodni kamera bilan skanerlab) fishing/
