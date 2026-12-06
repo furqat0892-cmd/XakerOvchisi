@@ -67,12 +67,6 @@ Android himoya ilovasi: telefon yordamida xakerlarni va shubhali faoliyatni aniq
   orqali yuborilsa) operatorga baribir ko'rinishi mumkin; ovozli qo'ng'iroqni shifrlamaydi (buning
   uchun Signal kabi tayyor, tekshirilgan ilovalardan foydalanish tavsiya etiladi).
 
-## Kirish animatsiyasi
-Dastur ochilganda ~9 soniyalik kirish animatsiyasi ko'rsatiladi: ekran mayda nurli
-zarrachalardan "XAKER OVCHISI" va "I will find you..." yozuvlarini hosil qiladi,
-bir lahza shu holatda turib, so'ng xuddi yulduz portlagandek har tomonga sochilib
-ketadi va avtomatik asosiy ekranga o'tadi. Hozircha faqat vizual (ovozsiz).
-
 ## APK olish
 1. Fayllarni yangi GitHub repozitoriyga yuklang (`main` branch).
 2. GitHub > Actions > "Build APK" ishga tushadi.
