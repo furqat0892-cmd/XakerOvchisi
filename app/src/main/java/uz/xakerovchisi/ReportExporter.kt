@@ -41,7 +41,7 @@ object ReportExporter {
         var canvas = page.canvas
         var y = MARGIN.toFloat()
 
-        canvas.drawText("Xaker Ovchisi — hodisalar hisoboti", MARGIN.toFloat(), y + 18, titlePaint)
+        canvas.drawText("CyberGuard — hodisalar hisoboti", MARGIN.toFloat(), y + 18, titlePaint)
         y += 36
         val meta = "Shakllantirilgan: ${fmt(System.currentTimeMillis())}  ·  Jami hodisalar: ${events.size}"
         canvas.drawText(meta, MARGIN.toFloat(), y, metaPaint)

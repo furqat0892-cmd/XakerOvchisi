@@ -1,4 +1,4 @@
-# Xaker Ovchisi
+# CyberGuard
 
 Android himoya ilovasi: telefon yordamida xakerlarni va shubhali faoliyatni aniqlaydi.
 

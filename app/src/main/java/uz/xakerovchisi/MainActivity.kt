@@ -140,7 +140,7 @@ class MainActivity : Activity() {
         root.orientation = LinearLayout.VERTICAL
         root.setBackgroundColor(BG)
 
-        val title = tv("XAKER OVCHISI", 18f, GREEN, true)
+        val title = tv("CYBERGUARD", 18f, GREEN, true)
         title.setPadding(dp(16), dp(14), dp(16), dp(0))
         root.addView(title)
 
@@ -1403,7 +1403,7 @@ class MainActivity : Activity() {
     }
 
     private fun report(r: List<Finding>): String {
-        val sb = StringBuilder("Xaker Ovchisi: log tahlili\n\n")
+        val sb = StringBuilder("CyberGuard: log tahlili\n\n")
         for (f in r) {
             sb.append(f.ip).append("  (xavf: ").append(f.score).append(")\n")
             for (x in f.reasons) sb.append(" - ").append(x).append('\n')
@@ -1854,7 +1854,7 @@ class MainActivity : Activity() {
                     cryptoResultIsError = true
                 }
                 Crypto.DecryptResult.InvalidFormat -> {
-                    cryptoResult = "Bu \"Xaker Ovchisi\" formatidagi shifrlangan matn emasga o'xshaydi."
+                    cryptoResult = "Bu \"CyberGuard\" formatidagi shifrlangan matn emasga o'xshaydi."
                     cryptoResultIsError = true
                 }
             }
@@ -2006,7 +2006,7 @@ class MainActivity : Activity() {
             Crypto.DecryptBytesResult.WrongPasswordOrCorrupted ->
                 toast("Deshifrlab bo'lmadi — parol noto'g'ri yoki fayl buzilgan")
             Crypto.DecryptBytesResult.InvalidFormat ->
-                toast("Bu \"Xaker Ovchisi\" bilan shifrlangan fayl emasga o'xshaydi")
+                toast("Bu \"CyberGuard\" bilan shifrlangan fayl emasga o'xshaydi")
         }
         pendingFileBytes = null
         pendingFileName = null
@@ -2053,7 +2053,7 @@ class MainActivity : Activity() {
                     .putString("tg_token", token.text.toString().trim())
                     .putString("tg_chat", chat.text.toString().trim())
                     .apply()
-                Alerts.sendTelegram(this, "Xaker Ovchisi ulandi ✅") { ok ->
+                Alerts.sendTelegram(this, "CyberGuard ulandi ✅") { ok ->
                     runOnUiThread {
                         toast(if (ok) "Telegram'ga yuborildi" else "Yuborib bo'lmadi, token va chat ID'ni tekshiring")
                     }

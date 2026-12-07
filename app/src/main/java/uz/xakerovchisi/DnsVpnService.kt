@@ -43,7 +43,7 @@ class DnsVpnService : VpnService() {
         if (running) return START_STICKY
         try {
             val builder = Builder()
-            builder.setSession("Xaker Ovchisi DNS kuzatuvi")
+            builder.setSession("CyberGuard DNS kuzatuvi")
             builder.addAddress(VPN_ADDRESS, 32)
             builder.addDnsServer(DNS_ADDRESS)
             builder.addRoute(DNS_ADDRESS, 32)

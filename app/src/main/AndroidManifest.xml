@@ -16,7 +16,7 @@
     <application
         android:allowBackup="false"
         android:icon="@drawable/ic_launcher"
-        android:label="Xaker Ovchisi"
+        android:label="CyberGuard"
         android:theme="@android:style/Theme.Material.NoActionBar">
 
         <activity

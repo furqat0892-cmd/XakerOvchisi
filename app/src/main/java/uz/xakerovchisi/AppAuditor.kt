@@ -35,7 +35,7 @@ data class DeviceControl(
 
 /**
  * Foydalanuvchi o'zi "ishonchli" deb belgilagan ilovalar ro'yxati (masalan, Play Market'dan
- * o'rnatilgan tanish ilova yoki foydalanuvchi o'zi — shu jumladan "Xaker Ovchisi" bilan birga —
+ * o'rnatilgan tanish ilova yoki foydalanuvchi o'zi — shu jumladan "CyberGuard" bilan birga —
  * qurgan boshqa shaxsiy loyihalari). Bunday ilovalar tekshiruv natijasida umuman chiqmaydi —
  * chunki xavf endi ANIQLANGAN emas, foydalanuvchining o'zi tasdiqlagan xavfsiz holat.
  */

@@ -39,7 +39,7 @@ object Alerts {
             )
             val n = Notification.Builder(app, CH_ALERT)
                 .setSmallIcon(android.R.drawable.ic_dialog_alert)
-                .setContentTitle("Xaker Ovchisi: $type")
+                .setContentTitle("CyberGuard: $type")
                 .setContentText(text)
                 .setStyle(Notification.BigTextStyle().bigText(text))
                 .setContentIntent(pi)
