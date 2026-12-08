@@ -184,6 +184,11 @@ class MainActivity : Activity() {
         ) {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
         }
+        if (checkSelfPermission(Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.READ_PHONE_STATE), 3)
+        } else if (HoneypotService.running) {
+            CellWatch.start(this)
+        }
         Alerts.ensureChannels(this)
         show(0)
         handleShareIntent(intent)
@@ -191,11 +196,13 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        ClipboardWatch.register(this)
         if (current == 0 || current == 7) show(current)
     }
 
     override fun onPause() {
         handler.removeCallbacks(refresher)
+        ClipboardWatch.unregister(this)
         super.onPause()
     }
 
@@ -515,6 +522,29 @@ class MainActivity : Activity() {
                 )
             )
         }
+        items.add(
+            card(
+                tv("📡 Soxta baza stansiya (IMSI-catcher) kuzatuvi", 14f, TEXT, true),
+                tv(
+                    if (!CellWatch.hasPermission(this)) {
+                        "Telefon holati ruxsati berilmagan — shuning uchun bu kuzatuv hozircha o'chiq."
+                    } else if (!HoneypotService.running) {
+                        "\"Tuzoq\" bo'limida tuzoqni yoqsangiz, bu kuzatuv ham fonda ishga tushadi."
+                    } else {
+                        "Faol: mobil tarmoq kutilmaganda tezkordan (4G/3G) eski 2G rejimga tushib qolsa " +
+                            "— bu SMS/qo'ng'iroqni ushlab qolish uchun ishlatiladigan soxta baza stansiyasi " +
+                            "hujumining mumkin bo'lgan belgisi — ogohlantiriladi (100% kafolat emas, yomon " +
+                            "qamrovda ham shunday ko'rinishi mumkin)."
+                    },
+                    12f, MUTED
+                )
+            )
+        )
+        val cellEvents = EventLog.all(this).filter { it.type == "Tarmoq" && it.text.contains("baza stansiya") }
+        if (cellEvents.isNotEmpty()) {
+            items.add(tv("Shubhali tarmoq pasayishlari", 14f, RED, true))
+            for (e in cellEvents.take(5)) items.add(eventRow(e))
+        }
         items.add(btn(if (scanning) "Skanerlanmoqda..." else "Tarmoqni skanerlash") { startScan() })
         val found = lastScan
         if (found == null) {
@@ -693,6 +723,24 @@ class MainActivity : Activity() {
             getSharedPreferences("settings", MODE_PRIVATE).edit().putBoolean("auto_scan_new_apps", !autoScan).apply()
             show(2)
         })
+        items.add(
+            card(
+                tv("📋 Nusxa olish buferi (clipboard) o'g'irlashdan himoya", 14f, TEXT, true),
+                tv(
+                    "CyberGuard shu ekran ochiq turgan vaqtda nusxa olingan matningiz (masalan, karta " +
+                        "raqami yoki kripto hamyon manzili) fondagi zararli dastur tomonidan sizga " +
+                        "bildirmasdan tez orada almashtirib qo'yilsa, shuni darhol aniqlab ogohlantiradi. " +
+                        "Android cheklovi tufayli bu faqat ilova ochiq turganda ishlaydi — fondagi doimiy " +
+                        "kuzatuv texnik jihatdan imkonsiz.",
+                    12f, MUTED
+                )
+            )
+        )
+        val clipEvents = EventLog.all(this).filter { it.type == "Ilovalar" && it.text.contains("Nusxa olish buferi") }
+        if (clipEvents.isNotEmpty()) {
+            items.add(tv("Shubhali clipboard o'zgarishlari", 14f, RED, true))
+            for (e in clipEvents.take(5)) items.add(eventRow(e))
+        }
         val dc = try { AppAuditor.deviceControl(this) } catch (e: Exception) { null }
         if (dc?.isDeviceOwner == true) {
             items.add(
@@ -1292,6 +1340,11 @@ class MainActivity : Activity() {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == 2 && grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
             pickQr()
+        }
+        if (requestCode == 3 && grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED &&
+            HoneypotService.running
+        ) {
+            CellWatch.start(this)
         }
     }
 

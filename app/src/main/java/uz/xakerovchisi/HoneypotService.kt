@@ -59,6 +59,7 @@ class HoneypotService : Service() {
             services.keys.forEach { listen(it) }
             CanaryFiles.setup(this)
             CanaryFiles.start(this)
+            CellWatch.start(this)
             EventLog.add(this, "Tuzoq", 1, "Tuzoq yoqildi")
         }
         return START_STICKY
@@ -67,6 +68,7 @@ class HoneypotService : Service() {
     override fun onDestroy() {
         running = false
         CanaryFiles.stop()
+        CellWatch.stop()
         synchronized(sockets) {
             sockets.forEach {
                 try {

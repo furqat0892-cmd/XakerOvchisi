@@ -15,7 +15,11 @@ Android himoya ilovasi: telefon yordamida xakerlarni va shubhali faoliyatni aniq
   so'rov yuborgani (bloklangan yoki yo'q, imkon bo'lsa — qaysi ilova tomonidan, Android 10+ da)
   ro'yxat qilib ko'rsatiladi. Tarmoqda ARP spoofing (birov o'zini boshqa qurilma, masalan router,
   sifatida ko'rsatishi) belgisi — bitta MAC manzil bir nechta IP uchun javob berayotgani —
-  aniqlansa, alohida ogohlantiradi.
+  aniqlansa, alohida ogohlantiradi. Tuzoq yoqilganda fonda mobil tarmoq turini ham kuzatib boradi
+  — tezkor (4G/3G) dan kutilmaganda eski (2G) rejimga tushib qolish, SMS/qo'ng'iroqni ushlab
+  qolish uchun ishlatiladigan soxta baza stansiyasi (IMSI-catcher) hujumining mumkin bo'lgan
+  belgisi sifatida ogohlantiriladi (100% kafolat emas — yomon qamrovda ham shunday ko'rinishi
+  mumkin).
 - **Ilovalar:** xavfli ruxsatlar, maxsus imkoniyatlar, yashirin va rasmiy do'kondan tashqari ilovalar.
   Alohida e'tibor bilan — mikrofon, qo'ng'iroqlar tarixi yoki SMS'ga kira oladigan, va shu bilan birga
   yashirin/ishonchsiz manbadan o'rnatilgan ilova topilsa — "suhbat/SMS kuzatuvi xavfi" ogohlantirishi
@@ -33,7 +37,11 @@ Android himoya ilovasi: telefon yordamida xakerlarni va shubhali faoliyatni aniq
   ulanishni to'xtata olmaydi — bu telefon ilovasi doirasida halol qila oladigan narsa shu). Har bir
   ilovaning ruxsatlari oxirgi tekshiruvdan beri qanday o'zgargani kuzatiladi — agar ilova (masalan
   yangilanishdan keyin) birdan yangi xavfli ruxsat (SMS, mikrofon, kamera va h.k.) olsa, bu alohida
-  ogohlantirish sifatida ko'rsatiladi.
+  ogohlantirish sifatida ko'rsatiladi. CyberGuard ekranda ochiq turgan vaqtda nusxa olish buferini
+  (clipboard) ham kuzatadi — agar nusxa olingan matn (masalan, karta raqami yoki kripto hamyon
+  manzili) juda qisqa vaqt ichida fondagi boshqa dastur tomonidan sizga bildirmasdan almashtirilsa
+  ("clipboard hijacking"), darhol ogohlantiradi (Android cheklovi tufayli bu faqat ilova ochiq
+  turganda ishlaydi).
 - **APK:** biror kimdir yuborgan APK yoki boshqa faylni VirusTotal (60+ antivirus) orqali tekshiradi —
   har bir antivirus turi (zararli/shubhali/toza/aniqlanmagan) alohida ko'rsatiladi, faylning SHA-256
   хэshi ko'rsatiladi (dalil sifatida saqlash uchun), va VirusTotal saytidagi to'liq hisobotga havola
