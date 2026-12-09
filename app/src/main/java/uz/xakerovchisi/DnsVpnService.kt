@@ -55,6 +55,7 @@ class DnsVpnService : VpnService() {
             vpnInterface = iface
             running = true
             EventLog.add(this, "Tarmoq", 1, "DNS kuzatuvi yoqildi")
+            ThreatIntelBlocklist.refreshIfStale(this)
             thread(isDaemon = true) { loop(iface) }
         } catch (e: Exception) {
             EventLog.add(this, "Tarmoq", 1, "DNS kuzatuvini yoqib bo'lmadi: ${e.message}")
@@ -136,6 +137,17 @@ class DnsVpnService : VpnService() {
                 val nx = buildDnsNxDomain(dnsBytes)
                 writeOutput(output, buildIpUdpReply(buf, ihl, udpOffset, nx))
                 return
+            }
+
+            if (!DnsBlocklist.isBlocked(applicationContext, domain) &&
+                ThreatIntelBlocklist.isKnownMalicious(applicationContext, domain)
+            ) {
+                DnsBlocklist.add(applicationContext, domain)
+                Alerts.raise(
+                    applicationContext, "Tarmoq", 3,
+                    "⛔ Global tahdid bazasida (abuse.ch URLhaus — zararli dastur domenlari) qayd etilgan " +
+                        "domenga ulanish aniqlandi va darhol bloklandi: $domain"
+                )
             }
 
             val isNew = seenDomains.add(domain)

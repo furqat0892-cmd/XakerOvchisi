@@ -19,7 +19,12 @@ Android himoya ilovasi: telefon yordamida xakerlarni va shubhali faoliyatni aniq
   — tezkor (4G/3G) dan kutilmaganda eski (2G) rejimga tushib qolish, SMS/qo'ng'iroqni ushlab
   qolish uchun ishlatiladigan soxta baza stansiyasi (IMSI-catcher) hujumining mumkin bo'lgan
   belgisi sifatida ogohlantiriladi (100% kafolat emas — yomon qamrovda ham shunday ko'rinishi
-  mumkin).
+  mumkin). DNS kuzatuvi yoqilgan bo'lsa, so'ralgan har bir domen global tahdid razvedkasi bazasi
+  (abuse.ch "URLhaus" — zararli dastur tarqatish/boshqaruvi uchun ishlatilayotgani real xavfsizlik
+  tadqiqotchilari tomonidan TASDIQLANGAN domenlar ro'yxati, bepul, minglab xavfsizlik tashkiloti
+  foydalanadi) bilan ham solishtiriladi — mos kelsa, heuristika yoki VirusTotal kutilmasdan DARHOL
+  bloklanadi. Ro'yxat 12 soatda bir marta avtomatik yangilanadi, yoki "Tarmoq" bo'limidan qo'lda
+  yangilash mumkin.
 - **Ilovalar:** xavfli ruxsatlar, maxsus imkoniyatlar, yashirin va rasmiy do'kondan tashqari ilovalar.
   Alohida e'tibor bilan — mikrofon, qo'ng'iroqlar tarixi yoki SMS'ga kira oladigan, va shu bilan birga
   yashirin/ishonchsiz manbadan o'rnatilgan ilova topilsa — "suhbat/SMS kuzatuvi xavfi" ogohlantirishi

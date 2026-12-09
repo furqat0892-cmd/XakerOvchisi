@@ -545,6 +545,30 @@ class MainActivity : Activity() {
             items.add(tv("Shubhali tarmoq pasayishlari", 14f, RED, true))
             for (e in cellEvents.take(5)) items.add(eventRow(e))
         }
+        val tiCount = ThreatIntelBlocklist.domains(this).size
+        val tiUpdated = ThreatIntelBlocklist.lastUpdated(this)
+        items.add(
+            card(
+                tv("🛡️ Global tahdid bazasi (Threat Intelligence)", 14f, TEXT, true),
+                tv(
+                    if (tiCount == 0) {
+                        "Hali yuklanmagan. \"Tuzoq\"da DNS kuzatuvini yoqsangiz avtomatik yuklanadi, yoki " +
+                            "pastdagi tugma orqali hoziroq yuklab oling."
+                    } else {
+                        "$tiCount ta zararli dastur domeni ro'yxatda (abuse.ch URLhaus — real " +
+                            "xavfsizlik tadqiqotchilari tasdiqlagan manba). Oxirgi yangilanish: ${fmt(tiUpdated)}. " +
+                            "Shu ro'yxatdagi domenga ulanish urinishi — heuristika yoki VirusTotal kutilmasdan — " +
+                            "DARHOL bloklanadi (faqat DNS kuzatuvi yoqilganda ishlaydi)."
+                    },
+                    12f, MUTED
+                )
+            )
+        )
+        items.add(btn("Tahdid bazasini hoziroq yangilash", GRAY) {
+            ThreatIntelBlocklist.forceRefresh(this)
+            toast("Yangilanmoqda, bir ozdan keyin qayta oching...")
+            handler.postDelayed({ if (current == 1) show(1) }, 6000)
+        })
         items.add(btn(if (scanning) "Skanerlanmoqda..." else "Tarmoqni skanerlash") { startScan() })
         val found = lastScan
         if (found == null) {
