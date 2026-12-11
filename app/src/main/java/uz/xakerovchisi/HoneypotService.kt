@@ -60,6 +60,7 @@ class HoneypotService : Service() {
             CanaryFiles.setup(this)
             CanaryFiles.start(this)
             CellWatch.start(this)
+            DailyDigest.start(this)
             EventLog.add(this, "Tuzoq", 1, "Tuzoq yoqildi")
         }
         return START_STICKY
@@ -69,6 +70,7 @@ class HoneypotService : Service() {
         running = false
         CanaryFiles.stop()
         CellWatch.stop()
+        DailyDigest.stop()
         synchronized(sockets) {
             sockets.forEach {
                 try {
@@ -139,6 +141,7 @@ class HoneypotService : Service() {
             } else ""
             if (ip == "127.0.0.1" || ip == "::1" || ip == "0:0:0:0:0:0:0:1") return
             val count = AttackerStats.record(this, ip)
+            ThreatWatch.burst(this, ip, count)
             val now = System.currentTimeMillis()
             val skip = synchronized(lastSeen) {
                 val l = lastSeen[ip] ?: 0L
@@ -151,6 +154,7 @@ class HoneypotService : Service() {
             }
             if (skip) return
             val geo = IpGeo.lookup(ip)
+            ThreatWatch.country(this, ip)
             var msg = "Port $port (${services[port]}) ga ulanish urinishi: $ip"
             if (geo != null) msg += "\nJoylashuv: $geo"
             if (first.isNotBlank()) msg += "\nYuborgan ma'lumot: $first"

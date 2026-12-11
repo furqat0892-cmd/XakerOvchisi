@@ -8,6 +8,7 @@ import java.net.URL
 object IpGeo {
 
     private val cache = HashMap<String, String?>()
+    val countries = HashMap<String, String>()
 
     private fun isPrivate(ip: String): Boolean {
         return ip.startsWith("10.") || ip.startsWith("192.168.") || ip.startsWith("127.") ||
@@ -30,6 +31,7 @@ object IpGeo {
                 if (!o.optBoolean("error", false)) {
                     val city = o.optString("city", "")
                     val country = o.optString("country_name", "")
+                    if (country.isNotBlank()) synchronized(countries) { countries[ip] = country }
                     val org = o.optString("org", "")
                     result = listOf(city, country, org).filter { it.isNotBlank() }.joinToString(", ")
                     if (result.isBlank()) result = null
