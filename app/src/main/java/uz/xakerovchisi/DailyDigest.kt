@@ -100,11 +100,6 @@ object DailyDigest {
 
         val danger = AttackerStats.all(app).count { it.second >= AttackerStats.DANGER_THRESHOLD }
         if (danger > 0) sb.append("\nXAVFLI IP'lar (jami): $danger ta")
-        val creds = Trap.topCreds(app, 3)
-        if (creds.isNotEmpty()) {
-            sb.append("\nEng ko'p urinilgan login/parol (jami): ")
-            sb.append(creds.joinToString(", ") { "${it.first} (${it.second})" })
-        }
         return sb.toString().trim()
     }
 
