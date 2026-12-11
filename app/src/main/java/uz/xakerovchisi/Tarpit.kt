@@ -36,3 +36,26 @@ object Tarpit {
         return true
     }
 }
+
+private val blockingActive = java.util.concurrent.atomic.AtomicInteger(0)
+
+/** Joriy oqimda ulanishni sekin javoblar bilan ushlab turadi (oxirida o'zi qaytadi). */
+fun Tarpit.holdBlocking(socket: Socket, maxSeconds: Int = 120) {
+    if (blockingActive.incrementAndGet() > 20) {
+        blockingActive.decrementAndGet()
+        return
+    }
+    try {
+        val out = socket.getOutputStream()
+        val rnd = Random()
+        val end = System.currentTimeMillis() + maxSeconds * 1000L
+        while (System.currentTimeMillis() < end && !socket.isClosed) {
+            out.write("X-${rnd.nextInt(99999)}\r\n".toByteArray())
+            out.flush()
+            Thread.sleep(10_000)
+        }
+    } catch (e: Exception) {
+    } finally {
+        blockingActive.decrementAndGet()
+    }
+}
