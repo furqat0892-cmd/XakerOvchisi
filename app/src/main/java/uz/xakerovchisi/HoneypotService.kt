@@ -142,6 +142,7 @@ class HoneypotService : Service() {
             if (ip == "127.0.0.1" || ip == "::1" || ip == "0:0:0:0:0:0:0:1") return
             if (AutoBan.isBanned(this, ip)) return
             val count = AttackerStats.record(this, ip)
+            AttackerHistory.record(this, ip, port)
             if (count >= AttackerStats.DANGER_THRESHOLD) AutoBan.ban(this, ip)
             ThreatWatch.burst(this, ip, count)
             val now = System.currentTimeMillis()
@@ -164,6 +165,12 @@ class HoneypotService : Service() {
                 "\n⚠️ XAVFLI IP — jami $count marta urindi!"
             } else {
                 "\n(jami $count marta urindi)"
+            }
+            if (count >= AttackerStats.DANGER_THRESHOLD) {
+                val h = AttackerHistory.get(this, ip)
+                if (h != null) {
+                    msg += "\n" + AbuseReport.build(ip, h.ports, count, h.first, h.last)
+                }
             }
             Alerts.raise(this, "Tuzoq", 3, msg)
             if (count >= AttackerStats.DANGER_THRESHOLD) Tarpit.holdBlocking(c)
