@@ -1578,6 +1578,7 @@ class MainActivity : Activity() {
     private fun tabAccount(): View {
         val items = ArrayList<View>()
         items.add(tv("🧠 Hisob xavfsizligi", 20f, ACC_HISOB, true))
+        items.add(DeviceScore.view(this))
 
         val keyguard = try {
             (getSystemService(KEYGUARD_SERVICE) as? android.app.KeyguardManager)?.isDeviceSecure
