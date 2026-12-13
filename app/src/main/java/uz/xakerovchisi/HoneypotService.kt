@@ -61,6 +61,7 @@ class HoneypotService : Service() {
             CanaryFiles.start(this)
             CellWatch.start(this)
             DailyDigest.start(this)
+            SpyWatch.start(this)
             EventLog.add(this, "Tuzoq", 1, "Tuzoq yoqildi")
         }
         return START_STICKY
@@ -71,6 +72,7 @@ class HoneypotService : Service() {
         CanaryFiles.stop()
         CellWatch.stop()
         DailyDigest.stop()
+        SpyWatch.stop()
         synchronized(sockets) {
             sockets.forEach {
                 try {
