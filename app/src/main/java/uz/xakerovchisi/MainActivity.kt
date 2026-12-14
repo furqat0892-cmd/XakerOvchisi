@@ -1579,6 +1579,7 @@ class MainActivity : Activity() {
         val items = ArrayList<View>()
         items.add(tv("🧠 Hisob xavfsizligi", 20f, ACC_HISOB, true))
         items.add(DeviceScore.view(this))
+        items.add(HuntScanner.view(this))
 
         val keyguard = try {
             (getSystemService(KEYGUARD_SERVICE) as? android.app.KeyguardManager)?.isDeviceSecure

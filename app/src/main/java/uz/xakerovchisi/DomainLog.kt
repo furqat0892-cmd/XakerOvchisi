@@ -25,6 +25,7 @@ object DomainLog {
 
     @Synchronized
     fun record(ctx: Context, domain: String, blocked: Boolean, appLabel: String?) {
+        HuntScanner.noteDns(domain, appLabel)
         try {
             val p = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             val arr = try {
