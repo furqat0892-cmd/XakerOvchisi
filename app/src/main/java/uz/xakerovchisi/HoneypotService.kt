@@ -62,6 +62,7 @@ class HoneypotService : Service() {
             CellWatch.start(this)
             DailyDigest.start(this)
             SpyWatch.start(this)
+            ApkHunter.start(this)
             EventLog.add(this, "Tuzoq", 1, "Tuzoq yoqildi")
         }
         return START_STICKY
@@ -73,6 +74,7 @@ class HoneypotService : Service() {
         CellWatch.stop()
         DailyDigest.stop()
         SpyWatch.stop()
+        ApkHunter.stop()
         synchronized(sockets) {
             sockets.forEach {
                 try {

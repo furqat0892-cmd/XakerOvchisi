@@ -1014,6 +1014,7 @@ class MainActivity : Activity() {
     private fun tabApk(): View {
         val items = ArrayList<View>()
         items.add(tv("🛡 Fayl tekshiruvi", 20f, ACC_APK, true))
+        items.add(ApkHunter.view(this))
         val key = apiKey()
         items.add(
             btn(
