@@ -1582,6 +1582,7 @@ class MainActivity : Activity() {
         items.add(DeviceScore.view(this))
         items.add(HuntScanner.view(this))
         items.add(CallBlock.view(this))
+        items.add(HunterProfile.view(this))
 
         val keyguard = try {
             (getSystemService(KEYGUARD_SERVICE) as? android.app.KeyguardManager)?.isDeviceSecure
