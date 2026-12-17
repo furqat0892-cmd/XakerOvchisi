@@ -60,6 +60,7 @@ object DailyDigest {
         p.edit().putString(KEY_LAST, day).apply() // avval belgilaymiz — ikki marta yuborilmasin
         send(app, build(app))
         HuntScanner.dailyCheck(app)
+        CampaignWatch.dailyCheck(app)
     }
 
     fun build(app: Context): String {

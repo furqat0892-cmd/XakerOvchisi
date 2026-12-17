@@ -39,7 +39,9 @@ object HunterProfile {
         val netRange: String?,
         val netCountry: String?,
         val abuseEmail: String?,
-        val verdict: String
+        val verdict: String,
+        val abuseScore: Int? = null,
+        val abuseReports: Int? = null
     )
 
     private val hostingWords = listOf(
@@ -101,8 +103,33 @@ object HunterProfile {
         return null
     }
 
+    private fun keyOf(ctx: Context?): String =
+        ctx?.applicationContext?.getSharedPreferences("settings", Context.MODE_PRIVATE)
+            ?.getString("abuseipdb_key", "")?.trim() ?: ""
+
+    /** AbuseIPDB: IP uchun jamoatchilik shikoyatlari bo'yicha xavf bahosi (0-100). */
+    private fun abuseIpdb(key: String, ip: String): Pair<Int, Int>? {
+        if (key.isEmpty()) return null
+        return try {
+            val c = URL("https://api.abuseipdb.com/api/v2/check?maxAgeInDays=90&ipAddress=$ip")
+                .openConnection() as HttpURLConnection
+            c.connectTimeout = 6000
+            c.readTimeout = 6000
+            c.setRequestProperty("Key", key)
+            c.setRequestProperty("Accept", "application/json")
+            val body = if (c.responseCode == 200) c.inputStream.bufferedReader().readText() else null
+            c.disconnect()
+            if (body == null) null else {
+                val d = JSONObject(body).getJSONObject("data")
+                Pair(d.optInt("abuseConfidenceScore", 0), d.optInt("totalReports", 0))
+            }
+        } catch (e: Exception) {
+            null
+        }
+    }
+
     /** Tarmoq so'rovlari qiladi — faqat fon oqimida chaqiring. */
-    fun build(ip: String): Profile {
+    fun build(ip: String, ctx: Context? = null): Profile {
         val geo = try { IpGeo.lookup(ip) } catch (e: Exception) { null }
         val rdns = try {
             val h = InetAddress.getByName(ip).canonicalHostName
@@ -135,7 +162,10 @@ object HunterProfile {
             hosting -> "🖥 Hosting/VPN/server — odatda avtomatik skaner yoki yashiringan hujumchi; abuse'ga shikoyat eng samarali"
             else -> "🏠 Oddiy provayder (uy/ofis tarmog'i bo'lishi mumkin) — provayderga shikoyat qiling"
         }
-        return Profile(ip, geo, rdns, tor, hosting, name, range, cc, abuse, verdict)
+        val ab = abuseIpdb(keyOf(ctx), ip)
+        val verdict2 = if (ab != null && ab.first >= 50)
+            "🚨 AbuseIPDB: xavf ${ab.first}% (${ab.second} ta shikoyat) — taniqli zararli IP\n$verdict" else verdict
+        return Profile(ip, geo, rdns, tor, hosting, name, range, cc, abuse, verdict2, ab?.first, ab?.second)
     }
 
     fun evidence(p: Profile, h: AttackerHistory.Entry?, attempts: Int): String {
@@ -153,6 +183,7 @@ object HunterProfile {
             p.netRange?.let { append("Range: $it\n") }
             p.netCountry?.let { append("Country: $it\n") }
             if (p.tor) append("Note: Tor exit node\n")
+            if (p.abuseScore != null) append("AbuseIPDB confidence: ${p.abuseScore}% (${p.abuseReports} reports in 90 days)\n")
             append("Report generated: ${f.format(Date())}\n")
         }
     }
@@ -221,6 +252,22 @@ object HunterProfile {
             12f, muted, false, 6
         )
 
+        val sp = ctx.getSharedPreferences("settings", Context.MODE_PRIVATE)
+        val keyEt = android.widget.EditText(ctx)
+        keyEt.hint = "AbuseIPDB API kaliti (ixtiyoriy, abuseipdb.com bepul)"
+        keyEt.setHintTextColor(muted)
+        keyEt.setTextColor(text)
+        keyEt.setSingleLine()
+        keyEt.setText(sp.getString("abuseipdb_key", "") ?: "")
+        box.addView(keyEt)
+        val keyBtn = Button(ctx)
+        keyBtn.text = "Kalitni saqlash"
+        keyBtn.setOnClickListener {
+            sp.edit().putString("abuseipdb_key", keyEt.text.toString().trim()).apply()
+            Toast.makeText(ctx, "Saqlandi", Toast.LENGTH_SHORT).show()
+        }
+        box.addView(keyBtn)
+
         val list = LinearLayout(ctx)
         list.orientation = LinearLayout.VERTICAL
         box.addView(list)
@@ -255,7 +302,7 @@ object HunterProfile {
                     b.isEnabled = false
                     b.text = "Aniqlanmoqda..."
                     thread {
-                        val p = try { build(h.ip) } catch (e: Exception) { null }
+                        val p = try { build(h.ip, ctx.applicationContext) } catch (e: Exception) { null }
                         out.post {
                             b.isEnabled = true
                             b.text = "Qayta aniqlash"
@@ -270,6 +317,7 @@ object HunterProfile {
                                 p.rdns?.let { append("🔁 $it\n") }
                                 p.netName?.let { append("🌐 $it") ; p.netCountry?.let { c -> append(" ($c)") }; append("\n") }
                                 p.netRange?.let { append("📶 $it\n") }
+                                if (p.abuseScore != null) append("🛡 AbuseIPDB: ${p.abuseScore}% (${p.abuseReports} shikoyat)\n")
                                 append("✉️ Abuse: ${p.abuseEmail ?: "topilmadi"}")
                             }
                             val ev = evidence(p, h, attempts)

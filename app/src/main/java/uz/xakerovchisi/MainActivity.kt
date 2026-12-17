@@ -1613,8 +1613,8 @@ class MainActivity : Activity() {
         )
         items.add(
             group(
-                "🕵️ Hujumchilarni kuzatish", "Tuzoqqa ulangan IP'lar profili va shikoyat", false,
-                HunterProfile.view(this)
+                "🕵️ Hujumchilarni kuzatish", "IP profili, AbuseIPDB va kampaniya aniqlash", false,
+                HunterProfile.view(this), CampaignWatch.view(this)
             )
         )
 
