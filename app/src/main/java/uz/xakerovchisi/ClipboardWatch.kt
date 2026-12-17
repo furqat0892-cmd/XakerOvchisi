@@ -62,6 +62,7 @@ object ClipboardWatch {
         val prevAt = lastAt
         lastText = text
         lastAt = now
+        LinkGuard.onClip(ctx, text)
         val gap = now - prevAt
         if (prevText != null && text != null && prevText != text && prevAt != 0L && gap in 1..FAST_MS) {
             Alerts.raise(

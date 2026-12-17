@@ -105,6 +105,116 @@ object CallBlock {
         }
     }
 
+    private val MOBILE = setOf("90", "91", "93", "94", "95", "97", "98", "99", "33", "88", "77", "50", "20")
+
+    /** Raqam turi haqida qisqa tahlil (internetsiz). */
+    fun describe(raw: String): String {
+        val d = digits(raw)
+        if (d.isEmpty()) return "Raqam kiriting."
+        val nat = national(d)
+        val sb = StringBuilder()
+        if (nat != null) {
+            val code = nat.substring(0, 2)
+            sb.append("🇺🇿 O'zbekiston raqami: ")
+            sb.append(
+                when {
+                    code == "78" -> "78 — Toshkent korporativ/IP-telefoniya liniyasi (call-markaz, bank, kompaniya, ba'zan firibgarlar ham)."
+                    code == "71" -> "71 — Toshkent shahar stasionar raqami."
+                    code in MOBILE -> "$code — mobil raqam."
+                    else -> "$code — stasionar yoki xizmat raqami."
+                }
+            )
+            sb.append("\n⚠️ Raqam O'zbekistonniki ko'rinsa ham soxta (podmena) bo'lishi mumkin — ekranga ishonmang.")
+        } else if (d.length in 3..6) {
+            sb.append("Qisqa xizmat raqami (SMS/xizmat). Javob bermang va kod yubormang.")
+        } else {
+            val cc = when {
+                d.startsWith("7") -> "Rossiya/Qozog'iston (+7)"
+                d.startsWith("1") -> "AQSh/Kanada (+1)"
+                d.startsWith("44") -> "Buyuk Britaniya (+44)"
+                d.startsWith("90") -> "Turkiya (+90)"
+                d.startsWith("82") -> "Janubiy Koreya (+82)"
+                d.startsWith("81") -> "Yaponiya (+81)"
+                d.startsWith("971") -> "BAA (+971)"
+                else -> "chet el"
+            }
+            sb.append("🌍 Chet el raqami: $cc. Bank va davlat idoralari chet eldan qo'ng'iroq qilmaydi.")
+        }
+        sb.append("\n💡 Bank/davlat xodimi telefonda hech qachon SMS kod, karta ma'lumoti yoki ilova o'rnatishni so'ramaydi.")
+        return sb.toString()
+    }
+
+    private fun open(ctx: Context, url: String) {
+        try {
+            val i = Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            ctx.startActivity(i)
+        } catch (e: Exception) {
+            Toast.makeText(ctx, "Brauzer topilmadi", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun checker(ctx: Context, onChange: () -> Unit): View {
+        val density = ctx.resources.displayMetrics.density
+        val text = Color.parseColor("#E6EDF3")
+        val muted = Color.parseColor("#8B949E")
+        val col = LinearLayout(ctx)
+        col.orientation = LinearLayout.VERTICAL
+        col.setPadding(0, (12 * density).toInt(), 0, 0)
+        val h = TextView(ctx)
+        h.text = "🔍 Raqamni tekshirish"
+        h.textSize = 14f
+        h.setTextColor(text)
+        h.setTypeface(h.typeface, android.graphics.Typeface.BOLD)
+        col.addView(h)
+        val et = EditText(ctx)
+        et.hint = "+998 78 333 21 21"
+        et.setHintTextColor(muted)
+        et.setTextColor(text)
+        et.inputType = InputType.TYPE_CLASS_PHONE
+        col.addView(et)
+        val out = TextView(ctx)
+        out.textSize = 12f
+        out.setTextColor(text)
+        col.addView(out)
+        val acts = LinearLayout(ctx)
+        acts.orientation = LinearLayout.VERTICAL
+        col.addView(acts)
+        val go = Button(ctx)
+        go.text = "Tekshirish"
+        go.setOnClickListener {
+            val raw = et.text.toString().trim()
+            if (digits(raw).isEmpty()) return@setOnClickListener
+            out.text = describe(raw) + if (shouldBlock(ctx, raw)) "\n🚫 Bu raqam hozir bloklanadi." else ""
+            acts.removeAllViews()
+            val q = android.net.Uri.encode(raw)
+            fun b(label: String, f: () -> Unit) {
+                val x = Button(ctx)
+                x.text = label
+                x.setOnClickListener { f() }
+                acts.addView(x)
+            }
+            b("Google'da qidirish (boshqalar shikoyat qilganmi)") { open(ctx, "https://www.google.com/search?q=$q") }
+            b("Google Maps'da qidirish") { open(ctx, "https://www.google.com/maps/search/?api=1&query=$q") }
+            b("Bloklash") {
+                val l = numbers(ctx)
+                if (!l.contains(raw)) l.add(raw)
+                putList(ctx, "numbers", l)
+                Toast.makeText(ctx, "Bloklash ro'yxatiga qo'shildi", Toast.LENGTH_SHORT).show()
+                onChange()
+            }
+            b("Ruxsat etish (hech qachon bloklama)") {
+                val l = allow(ctx)
+                if (!l.contains(raw)) l.add(raw)
+                putList(ctx, "allow", l)
+                Toast.makeText(ctx, "Ruxsat etilganlarga qo'shildi", Toast.LENGTH_SHORT).show()
+                onChange()
+            }
+        }
+        col.addView(go)
+        return col
+    }
+
     fun view(ctx: Context): View {
         val density = ctx.resources.displayMetrics.density
         fun dp(v: Int) = (v * density).toInt()
@@ -172,6 +282,7 @@ object CallBlock {
 
         val lists = LinearLayout(ctx)
         lists.orientation = LinearLayout.VERTICAL
+        box.addView(checker(ctx) { rebuildHook?.invoke() })
         box.addView(lists)
 
         fun updateStatus() {

@@ -290,6 +290,26 @@ class MainActivity : Activity() {
         return b
     }
 
+    /** O'xshash kartalarni bitta yig'iladigan bo'limga birlashtiradi (sarlavhani bossangiz ochiladi). */
+    private fun group(title: String, subtitle: String, open: Boolean, vararg views: View): View {
+        val body = LinearLayout(this)
+        body.orientation = LinearLayout.VERTICAL
+        for (v in views) body.addView(v)
+        body.visibility = if (open) View.VISIBLE else View.GONE
+        val head = tv((if (open) "▾ " else "▸ ") + title, 16f, TEXT, true)
+        val hc = card(head, tv(subtitle, 12f, MUTED))
+        hc.setOnClickListener {
+            val show = body.visibility != View.VISIBLE
+            body.visibility = if (show) View.VISIBLE else View.GONE
+            head.text = (if (show) "▾ " else "▸ ") + title
+        }
+        val col = LinearLayout(this)
+        col.orientation = LinearLayout.VERTICAL
+        col.addView(hc)
+        col.addView(body)
+        return col
+    }
+
     private fun page(views: List<View>): ScrollView {
         val col = LinearLayout(this)
         col.orientation = LinearLayout.VERTICAL
@@ -1579,10 +1599,24 @@ class MainActivity : Activity() {
     private fun tabAccount(): View {
         val items = ArrayList<View>()
         items.add(tv("🧠 Hisob xavfsizligi", 20f, ACC_HISOB, true))
-        items.add(DeviceScore.view(this))
-        items.add(HuntScanner.view(this))
-        items.add(CallBlock.view(this))
-        items.add(HunterProfile.view(this))
+        items.add(
+            group(
+                "📱 Qurilma xavfsizligi", "Baho, hujum izlari, Wi-Fi tekshiruvi", true,
+                DeviceScore.view(this), HuntScanner.view(this), WifiGuard.view(this)
+            )
+        )
+        items.add(
+            group(
+                "📞 Firibgarlikdan himoya", "Qo'ng'iroq to'sig'i, raqam va havola tekshiruvi", false,
+                CallBlock.view(this), LinkGuard.view(this)
+            )
+        )
+        items.add(
+            group(
+                "🕵️ Hujumchilarni kuzatish", "Tuzoqqa ulangan IP'lar profili va shikoyat", false,
+                HunterProfile.view(this)
+            )
+        )
 
         val keyguard = try {
             (getSystemService(KEYGUARD_SERVICE) as? android.app.KeyguardManager)?.isDeviceSecure
