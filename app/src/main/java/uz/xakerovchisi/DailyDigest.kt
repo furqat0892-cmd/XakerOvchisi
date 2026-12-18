@@ -61,6 +61,7 @@ object DailyDigest {
         send(app, build(app))
         HuntScanner.dailyCheck(app)
         CampaignWatch.dailyCheck(app)
+        AttemptLog.dailyBackup(app)
     }
 
     fun build(app: Context): String {
