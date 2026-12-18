@@ -58,7 +58,7 @@ class MainActivity : Activity() {
     private val ACC_JURNAL = Color.parseColor("#56D4A0") // jurnal — tiniq yashil
     private val ACC_SHIFR = Color.parseColor("#DB61A2") // shifr/qulf — pushti-binafsha
     private val pageAccents by lazy {
-        listOf(Color.parseColor("#3FB950"), Color.parseColor("#58A6FF"), Color.parseColor("#BC8CFF"), ACC_TUZOQ, ACC_LOG)
+        listOf(Color.parseColor("#3FB950"), Color.parseColor("#58A6FF"), ACC_TUZOQ, ACC_LOG)
     }
     private val tabAccents by lazy {
         listOf(ACC_TUZOQ, ACC_TARMOQ, ACC_ILOVALAR, ACC_APK, ACC_HAVOLA, ACC_LOG, ACC_HISOB, ACC_JURNAL, ACC_SHIFR)
@@ -114,7 +114,7 @@ class MainActivity : Activity() {
     private lateinit var refresher: Runnable
 
     private fun buildRefresher(): Runnable = Runnable {
-        if (currentPage == 3) {
+        if (currentPage == 2) {
             // Har 3 soniyada tekshiradi, lekin FAQAT haqiqatan biror narsa o'zgargan bo'lsa
             // (yangi hodisa qo'shilgan yoki tuzoq yoqilgan/o'chirilgan) butun ekranni qayta quradi.
             // Hech narsa o'zgarmagan bo'lsa qayta qurmaydi — aks holda foydalanuvchi aylantirib
@@ -126,7 +126,7 @@ class MainActivity : Activity() {
                 lastTrapRefreshOn = on
                 val oldScroll = content.getChildAt(0) as? ScrollView
                 val y = oldScroll?.scrollY ?: 0
-                showPage(3)
+                showPage(2)
                 val newScroll = content.getChildAt(0) as? ScrollView
                 newScroll?.post { newScroll.scrollTo(0, y) }
             }
@@ -172,7 +172,7 @@ class MainActivity : Activity() {
         bar.orientation = LinearLayout.HORIZONTAL
         bar.setBackgroundColor(CARD)
         bar.setPadding(dp(6), dp(6), dp(6), dp(6))
-        val names = listOf("🏠\nBosh", "🛡\nHimoya", "🧰\nQurilma", "🕸\nTuzoq", "📋\nJurnal")
+        val names = listOf("🏠\nBosh", "🛡\nHimoya", "🕸\nTuzoq", "📋\nJurnal")
         tabButtons = names.mapIndexed { i, n ->
             val b = Button(this)
             b.text = n
@@ -212,7 +212,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         ClipboardWatch.register(this)
-        if (currentPage == 3 || currentPage == 4) showPage(currentPage)
+        if (currentPage == 2 || currentPage == 3) showPage(currentPage)
     }
 
     override fun onPause() {
@@ -392,17 +392,12 @@ class MainActivity : Activity() {
         return row
     }
 
-    /** Eski bo'lim raqami → yangi asosiy sahifa (0 Bosh, 1 Himoya, 2 Qurilma, 3 Tuzoq, 4 Jurnal). */
+    /** Eski bo'lim raqami → yangi asosiy sahifa (0 Bosh, 1 Himoya, 2 Tuzoq, 3 Jurnal). */
     private fun pageOf(section: Int): Int = when (section) {
-        0 -> 3
-        1 -> 2
-        2 -> 1
-        3 -> 1
-        4 -> 1
-        5 -> 3
-        6 -> 2
-        7 -> 4
-        else -> 2
+        0 -> 2
+        5 -> 2
+        7 -> 3
+        else -> 1
     }
 
     private fun isOn(section: Int): Boolean = currentPage == pageOf(section)
@@ -423,8 +418,7 @@ class MainActivity : Activity() {
         val view: View = when (p) {
             0 -> pageHome()
             1 -> pageProtect()
-            2 -> pageDevice()
-            3 -> pageTrap()
+            2 -> pageTrap()
             else -> pageJournal()
         }
         content.addView(view)
@@ -432,7 +426,7 @@ class MainActivity : Activity() {
         val sv = view as? ScrollView
         if (sv != null && oldY > 0) sv.post { sv.scrollTo(0, oldY) }
         updateStatusLine()
-        if (p == 3) {
+        if (p == 2) {
             handler.removeCallbacks(refresher)
             handler.postDelayed(refresher, 3000)
         }
@@ -494,7 +488,7 @@ class MainActivity : Activity() {
                 line(callOn, if (callOn) "Qo'ng'iroq to'sig'i faol" else "Qo'ng'iroq to'sig'i: ruxsat berilmagan (Himoya › Qo'ng'iroq)"),
                 line(trapOn, if (trapOn) "Tuzoq yoqilgan" else "Tuzoq o'chiq (Tuzoq bo'limida yoqing)"),
                 tv(
-                    "Bloklangan qo'ng'iroqlar: ${CallBlock.count(this)}  ·  Yozilgan hujum urinishlari: ${AttemptLog.count(this)}",
+                    "Bloklangan qo'ng'iroqlar: ${CallBlock.count(this)}",
                     12f, MUTED
                 ).also { it.setPadding(0, dp(8), 0, 0) }
             )
@@ -548,15 +542,7 @@ class MainActivity : Activity() {
         items.add(group(G_LINK, "Havola, QR va shubhali xabar tekshiruvi", false, LinkGuard.view(this), unwrap(tabHavola())))
         items.add(group(G_CALL, "78 kabi raqamlarni bloklash va raqamni tekshirish", false, CallBlock.view(this)))
         items.add(group(G_APPS, "SMS o'qiydigan, ekranni kuzatadigan ilovalar", false, unwrap(tabApps())))
-        return page(items)
-    }
-
-    private fun pageDevice(): View {
-        val items = ArrayList<View>()
-        items.add(pageTitle("🧰 Qurilma", ACC_ILOVALAR))
-        items.add(group("🔎 Hujum izlari va hisob xavfsizligi", "Qurilmada xaker izlari, ekran qulfi, parol sizib chiqishi", true, unwrap(tabAccount())))
-        items.add(group("📶 Tarmoq va Wi-Fi", "Soxta Wi-Fi, tarmoqdagi qurilmalar, DNS himoyasi", false, WifiGuard.view(this), unwrap(tabNet())))
-        items.add(group("🔒 Shifrlash va parol", "Xabar/faylni shifrlash, parol kuchini tekshirish", false, unwrap(tabCrypto())))
+        items.add(group("🔐 Hisob xavfsizligi", "Parol sizib chiqishi, ekran qulfi, Telegram ogohlantirishi", false, unwrap(tabAccount())))
         return page(items)
     }
 
@@ -564,8 +550,6 @@ class MainActivity : Activity() {
         val items = ArrayList<View>()
         items.add(pageTitle("🕸 Tuzoq", ACC_TUZOQ))
         items.add(unwrap(tabTrap()))
-        items.add(group("🕵️ Hujumchilarni kuzatish", "IP profili, kampaniya aniqlash, hujumlar jurnali (dalil)", false, HunterProfile.view(this), CampaignWatch.view(this), AttemptLog.view(this)))
-        items.add(group("📄 Log tahlili", "Server/tizim logidan hujum izlarini topish", false, unwrap(tabLog())))
         return page(items)
     }
 
@@ -1767,8 +1751,6 @@ class MainActivity : Activity() {
     private fun tabAccount(): View {
         val items = ArrayList<View>()
         items.add(tv("🧠 Hisob xavfsizligi", 20f, ACC_HISOB, true))
-        items.add(HuntScanner.view(this))
-
         val keyguard = try {
             (getSystemService(KEYGUARD_SERVICE) as? android.app.KeyguardManager)?.isDeviceSecure
         } catch (e: Exception) {

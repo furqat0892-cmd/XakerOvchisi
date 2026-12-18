@@ -11,8 +11,8 @@ android {
         applicationId = "uz.xakerovchisi"
         minSdk = 26
         targetSdk = 34
-        versionCode = 49
-        versionName = "49"
+        versionCode = 50
+        versionName = "50"
     }
 
     buildTypes {
