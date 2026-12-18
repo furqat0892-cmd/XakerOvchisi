@@ -27,6 +27,70 @@ object LinkGuard {
 
     private var lastChecked: String? = null
 
+    private class Cat(val title: String, val weight: Int, val words: List<String>)
+
+    private val CATS = listOf(
+        Cat(
+            "Tasdiqlash (SMS/Telegram) kodini so'rash — kod berish = akkaunt/pul yo'qotish", 3,
+            listOf("sms kod", "tasdiqlash kodi", "kodni ayt", "kodni yubor", "kodni kiriting", "kodni bering", "parolni ayt", "код из смс", "код подтверждения", "otp")
+        ),
+        Cat(
+            "Bank/idora nomidan bosim (karta bloklandi, shubhali operatsiya, xavfsiz hisob)", 3,
+            listOf(
+                "kartangiz bloklan", "shubhali operatsiya", "xavfsiz hisob", "xavfsiz karta", "hisobingizdan pul", "kredit rasmiylashtir",
+                "kredit olinmoqda", "markaziy bank", "prokuratura", "ichki ishlar", "tergov", "jinoyat ish", "soliq qarz", "karta заблок"
+            )
+        ),
+        Cat(
+            "Aldamchi fayl/ilova (taklifnoma, rasm, ta'ziya) — APK bo'lishi mumkin", 3,
+            listOf("taklifnoma", "to'y taklif", "ta'ziya", "rasmingiz", "suratingiz", "videongiz", "ilovani o'rnating", "ilovani yuklab", ".apk", "faylni oching")
+        ),
+        Cat(
+            "Tez daromad/investitsiya va'dasi (soxta treyding, piramida)", 2,
+            listOf(
+                "tez daromad", "kafolatlangan daromad", "ikki baravar", "ikki barobar", "treyder", "investitsiya", "kriptovalyuta", "kuniga %",
+                "passiv daromad", "pul ishlang", "dividend", "oylik foiz"
+            )
+        ),
+        Cat(
+            "Yutuq/sovg'a/ovoz berish aldovi", 2,
+            listOf("yutuq", "sovg'a yutib", "g'olib bo'ldingiz", "ovoz bering", "ovoz berish", "premium bepul", "bepul premium", "tekin pul")
+        ),
+        Cat(
+            ""Do'st" qarz so'rashi (akkaunt buzilgan bo'lishi mumkin)", 2,
+            listOf("qarz bera olasanmi", "kartaga pul tashla", "kartangga pul", "shu kartaga o'tkaz", "pul kerak edi", "bir soatga qarz", "pul tashlab tur")
+        )
+    )
+
+    data class MsgResult(val score: Int, val reasons: List<String>) {
+        val label: String
+            get() = when {
+                score >= 5 -> "🔴 FIRIBGARLIK ehtimoli juda yuqori"
+                score >= 2 -> "🟠 Shubhali"
+                else -> "🟢 Aniq firibgarlik so'zlari topilmadi"
+            }
+    }
+
+    fun analyzeMessage(textRaw: String): MsgResult {
+        val t = textRaw.lowercase().replace('’', '\'').replace('ʻ', '\'').replace('ʼ', '\'').replace('`', '\'')
+        var score = 0
+        val reasons = ArrayList<String>()
+        for (c in CATS) {
+            if (c.words.any { t.contains(it) }) {
+                score += c.weight
+                reasons.add(c.title)
+            }
+        }
+        for (u in extract(textRaw).take(3)) {
+            val r = analyze(u)
+            if (r.score >= 2) {
+                score += 2
+                reasons.add("Xabardagi havola shubhali (${r.host})")
+            }
+        }
+        return MsgResult(score, reasons)
+    }
+
     data class Result(val url: String, val host: String, val score: Int, val reasons: List<String>) {
         val label: String
             get() = when {
@@ -144,7 +208,7 @@ object LinkGuard {
             return t
         }
 
-        addTo("🔗 Havola qo'riqchisi (avtomatik)", 17f, accent, true)
+        addTo("🔗 Havola va xabar qo'riqchisi", 17f, accent, true)
         addTo(
             "Nusxa olingan har qanday havola avtomatik tekshiriladi va shubhali bo'lsa bildirishnoma keladi " +
                 "(CyberGuard ochiq turganda). Quyida havolani qo'lda ham tekshirishingiz mumkin.",
@@ -168,6 +232,29 @@ object LinkGuard {
                 else r.reasons.joinToString("\n") { "• $it" })
         }
         box.addView(b)
+
+        addTo("💬 Shubhali xabarni tekshirish", 14f, text, true, 14)
+        addTo("SMS yoki Telegram xabarini shu yerga joylang: firibgarlik so'zlari va havolalar tekshiriladi.", 12f, muted, false, 2)
+        val msg = EditText(ctx)
+        msg.hint = "Xabar matni..."
+        msg.setHintTextColor(muted)
+        msg.setTextColor(text)
+        msg.minLines = 3
+        msg.gravity = android.view.Gravity.TOP
+        msg.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+        box.addView(msg)
+        val out2 = addTo("", 13f, text, false, 6)
+        val b2 = Button(ctx)
+        b2.text = "Xabarni tekshirish"
+        b2.setOnClickListener {
+            val s = msg.text.toString().trim()
+            if (s.isEmpty()) return@setOnClickListener
+            val r = analyzeMessage(s)
+            out2.text = r.label + "\n" +
+                (if (r.reasons.isEmpty()) "Baribir ehtiyot bo'ling: bank va davlat xodimi telefonda kod, karta ma'lumoti yoki ilova o'rnatishni so'ramaydi."
+                else r.reasons.joinToString("\n") { "• $it" })
+        }
+        box.addView(b2)
         return box
     }
 }

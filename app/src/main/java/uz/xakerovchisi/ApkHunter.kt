@@ -154,6 +154,11 @@ object ApkHunter {
 
     // ------------------------------------------------------------ tahlil
 
+    private val LURE_WORDS = listOf(
+        "taklifnoma", "taklif", "toy", "to'y", "tuy", "tabrik", "tazi", "ta'ziya", "rasm", "foto", "photo", "surat",
+        "video", "hujjat", "document", "kredit", "bonus", "yutuq", "invitation", "wedding", "imtihon"
+    )
+
     fun analyze(ctx: Context, f: File): Report {
         val pm = ctx.packageManager
         val sha = sha256(f)
@@ -173,6 +178,13 @@ object ApkHunter {
         var version: String? = null
         var signer: String? = null
         var signerName: String? = null
+
+        val lname = f.name.lowercase()
+        val lure = LURE_WORDS.firstOrNull { lname.contains(it) }
+        if (lure != null) {
+            score += 2
+            reasons.add("Fayl nomi aldamchi (\"$lure\"): to'y taklifnomasi/rasm kabi nom bilan tarqalgan APK — O'zbekistondagi eng ko'p uchraydigan firibgarlik usuli")
+        }
 
         if (pi == null) {
             reasons.add("Bu to'g'ri APK emas yoki fayl buzilgan")

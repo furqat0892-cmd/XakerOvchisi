@@ -57,6 +57,9 @@ class MainActivity : Activity() {
     private val ACC_HISOB = Color.parseColor("#D29922") // hisob — oltin
     private val ACC_JURNAL = Color.parseColor("#56D4A0") // jurnal — tiniq yashil
     private val ACC_SHIFR = Color.parseColor("#DB61A2") // shifr/qulf — pushti-binafsha
+    private val pageAccents by lazy {
+        listOf(Color.parseColor("#3FB950"), Color.parseColor("#58A6FF"), Color.parseColor("#BC8CFF"), ACC_TUZOQ, ACC_LOG)
+    }
     private val tabAccents by lazy {
         listOf(ACC_TUZOQ, ACC_TARMOQ, ACC_ILOVALAR, ACC_APK, ACC_HAVOLA, ACC_LOG, ACC_HISOB, ACC_JURNAL, ACC_SHIFR)
     }
@@ -66,6 +69,8 @@ class MainActivity : Activity() {
     private lateinit var statusLine: TextView
     private lateinit var tabButtons: List<Button>
     private var current = 0
+    private var currentPage = 0
+    private val groupState = HashMap<String, Boolean>()
 
     // so'nggi natijalar (bo'limlar almashganda yo'qolmasligi uchun)
     private var scanning = false
@@ -109,7 +114,7 @@ class MainActivity : Activity() {
     private lateinit var refresher: Runnable
 
     private fun buildRefresher(): Runnable = Runnable {
-        if (current == 0) {
+        if (currentPage == 3) {
             // Har 3 soniyada tekshiradi, lekin FAQAT haqiqatan biror narsa o'zgargan bo'lsa
             // (yangi hodisa qo'shilgan yoki tuzoq yoqilgan/o'chirilgan) butun ekranni qayta quradi.
             // Hech narsa o'zgarmagan bo'lsa qayta qurmaydi — aks holda foydalanuvchi aylantirib
@@ -121,7 +126,7 @@ class MainActivity : Activity() {
                 lastTrapRefreshOn = on
                 val oldScroll = content.getChildAt(0) as? ScrollView
                 val y = oldScroll?.scrollY ?: 0
-                show(0)
+                showPage(3)
                 val newScroll = content.getChildAt(0) as? ScrollView
                 newScroll?.post { newScroll.scrollTo(0, y) }
             }
@@ -140,42 +145,52 @@ class MainActivity : Activity() {
         root.orientation = LinearLayout.VERTICAL
         root.setBackgroundColor(BG)
 
-        val title = tv("CYBERGUARD", 18f, GREEN, true)
-        title.setPadding(dp(16), dp(14), dp(16), dp(0))
-        root.addView(title)
-
+        val header = LinearLayout(this)
+        header.orientation = LinearLayout.HORIZONTAL
+        header.gravity = android.view.Gravity.CENTER_VERTICAL
+        header.setPadding(dp(16), dp(14), dp(16), dp(8))
+        val logo = tv("🛡", 22f, TEXT)
+        logo.setPadding(dp(10), dp(6), dp(10), dp(6))
+        logo.background = boxStroke(Color.parseColor("#12301E"), 14, Color.parseColor("#1F5E34"))
+        header.addView(logo)
+        val titleCol = LinearLayout(this)
+        titleCol.orientation = LinearLayout.VERTICAL
+        titleCol.setPadding(dp(12), 0, 0, 0)
+        val title = tv("CyberGuard", 19f, TEXT, true)
+        title.letterSpacing = 0.04f
+        titleCol.addView(title)
         statusLine = tv("", 12f, MUTED)
-        statusLine.setPadding(dp(16), dp(2), dp(16), dp(8))
-        root.addView(statusLine)
+        titleCol.addView(statusLine)
+        header.addView(titleCol)
+        root.addView(header)
 
         content = android.widget.FrameLayout(this)
         root.addView(content, LinearLayout.LayoutParams(-1, 0, 1f))
+        content.viewTreeObserver.addOnGlobalLayoutListener { Ui.restyle(content) }
 
         val bar = LinearLayout(this)
         bar.orientation = LinearLayout.HORIZONTAL
         bar.setBackgroundColor(CARD)
-        val names = listOf(
-            "🕸 Tuzoq", "📶 Tarmoq", "📱 Ilovalar",
-            "🛡 APK", "🔗 Havola", "📄 Log", "🧠 Hisob", "📋 Jurnal", "🔒 Shifr"
-        )
+        bar.setPadding(dp(6), dp(6), dp(6), dp(6))
+        val names = listOf("🏠\nBosh", "🛡\nHimoya", "🧰\nQurilma", "🕸\nTuzoq", "📋\nJurnal")
         tabButtons = names.mapIndexed { i, n ->
             val b = Button(this)
             b.text = n
             b.isAllCaps = false
-            b.textSize = 12f
+            b.textSize = 11f
+            b.tag = "ui"
             b.setBackgroundColor(Color.TRANSPARENT)
             b.setTextColor(MUTED)
-            b.setPadding(dp(16), 0, dp(16), 0)
+            b.setPadding(0, dp(4), 0, dp(4))
             b.minWidth = 0
             b.minimumWidth = 0
-            b.setOnClickListener { show(i) }
+            b.minHeight = 0
+            b.minimumHeight = 0
+            b.setOnClickListener { showPage(i) }
             b
         }
-        tabButtons.forEach { bar.addView(it, LinearLayout.LayoutParams(-2, dp(52))) }
-        val barScroll = HorizontalScrollView(this)
-        barScroll.isHorizontalScrollBarEnabled = false
-        barScroll.addView(bar)
-        root.addView(barScroll)
+        tabButtons.forEach { bar.addView(it, LinearLayout.LayoutParams(0, dp(58), 1f)) }
+        root.addView(bar)
 
         setContentView(root)
 
@@ -190,14 +205,14 @@ class MainActivity : Activity() {
             CellWatch.start(this)
         }
         Alerts.ensureChannels(this)
-        show(0)
+        showPage(0)
         handleShareIntent(intent)
     }
 
     override fun onResume() {
         super.onResume()
         ClipboardWatch.register(this)
-        if (current == 0 || current == 7) show(current)
+        if (currentPage == 3 || currentPage == 4) showPage(currentPage)
     }
 
     override fun onPause() {
@@ -257,9 +272,9 @@ class MainActivity : Activity() {
     private fun card(accent: Int?, vararg views: View): LinearLayout {
         val c = LinearLayout(this)
         c.orientation = LinearLayout.VERTICAL
-        c.background = boxStroke(CARD, 14, Color.parseColor("#2B3540"))
+        c.background = boxStroke(CARD, 16, Color.parseColor("#2B3540"))
         c.elevation = dp(2).toFloat()
-        c.setPadding(dp(14), dp(13), dp(14), dp(13))
+        c.setPadding(dp(16), dp(14), dp(16), dp(14))
         if (accent != null) {
             val stripe = View(this)
             stripe.setBackgroundColor(accent)
@@ -283,6 +298,7 @@ class MainActivity : Activity() {
         b.setTypeface(null, Typeface.BOLD)
         b.background = box(color, 12)
         b.elevation = dp(1).toFloat()
+        b.tag = "ui"
         b.setOnClickListener { onClick() }
         val lp = LinearLayout.LayoutParams(-1, dp(50))
         lp.setMargins(0, 0, 0, dp(10))
@@ -292,21 +308,35 @@ class MainActivity : Activity() {
 
     /** O'xshash kartalarni bitta yig'iladigan bo'limga birlashtiradi (sarlavhani bossangiz ochiladi). */
     private fun group(title: String, subtitle: String, open: Boolean, vararg views: View): View {
+        val isOpen = groupState[title] ?: open
         val body = LinearLayout(this)
         body.orientation = LinearLayout.VERTICAL
         for (v in views) body.addView(v)
-        body.visibility = if (open) View.VISIBLE else View.GONE
-        val head = tv((if (open) "▾ " else "▸ ") + title, 16f, TEXT, true)
-        val hc = card(head, tv(subtitle, 12f, MUTED))
+        body.visibility = if (isOpen) View.VISIBLE else View.GONE
+        val head = tv((if (isOpen) "▾  " else "▸  ") + title, 16f, TEXT, true)
+        val sub = tv(subtitle, 12f, MUTED)
+        sub.setPadding(0, dp(2), 0, 0)
+        val hc = card(head, sub)
         hc.setOnClickListener {
-            val show = body.visibility != View.VISIBLE
-            body.visibility = if (show) View.VISIBLE else View.GONE
-            head.text = (if (show) "▾ " else "▸ ") + title
+            val nowOpen = body.visibility != View.VISIBLE
+            groupState[title] = nowOpen
+            body.visibility = if (nowOpen) View.VISIBLE else View.GONE
+            head.text = (if (nowOpen) "▾  " else "▸  ") + title
         }
         val col = LinearLayout(this)
         col.orientation = LinearLayout.VERTICAL
         col.addView(hc)
         col.addView(body)
+        return col
+    }
+
+    /** page() qaytargan ScrollView'dan ichki ustunni (sarlavhasiz) ajratib oladi — boshqa sahifa ichiga joylash uchun. */
+    private fun unwrap(v: View): View {
+        val sv = v as? ScrollView ?: return v
+        val col = sv.getChildAt(0) as? LinearLayout ?: return v
+        sv.removeView(col)
+        col.setPadding(0, 0, 0, 0)
+        if (col.childCount > 0 && col.getChildAt(0) is TextView) col.removeViewAt(0)
         return col
     }
 
@@ -362,38 +392,47 @@ class MainActivity : Activity() {
         return row
     }
 
-    private fun show(i: Int) {
-        current = i
+    /** Eski bo'lim raqami → yangi asosiy sahifa (0 Bosh, 1 Himoya, 2 Qurilma, 3 Tuzoq, 4 Jurnal). */
+    private fun pageOf(section: Int): Int = when (section) {
+        0 -> 3
+        1 -> 2
+        2 -> 1
+        3 -> 1
+        4 -> 1
+        5 -> 3
+        6 -> 2
+        7 -> 4
+        else -> 2
+    }
+
+    private fun isOn(section: Int): Boolean = currentPage == pageOf(section)
+
+    private fun show(section: Int) = showPage(pageOf(section))
+
+    private fun showPage(p: Int) {
+        val oldY = if (p == currentPage) (content.getChildAt(0) as? ScrollView)?.scrollY ?: 0 else 0
+        currentPage = p
+        current = p
         handler.removeCallbacks(refresher)
         tabButtons.forEachIndexed { k, b ->
-            b.setTextColor(if (k == i) tabAccents[k] else MUTED)
-            b.background = if (k == i) {
-                val g = GradientDrawable()
-                g.setColor(Color.argb(38, Color.red(tabAccents[k]), Color.green(tabAccents[k]), Color.blue(tabAccents[k])))
-                g.cornerRadius = dp(10).toFloat()
-                g
-            } else {
-                null
-            }
+            val a = pageAccents[k]
+            b.setTextColor(if (k == p) a else MUTED)
+            b.background = if (k == p) box(Color.argb(40, Color.red(a), Color.green(a), Color.blue(a)), 12) else null
         }
         content.removeAllViews()
-        content.addView(
-            when (i) {
-                0 -> tabTrap()
-                1 -> tabNet()
-                2 -> tabApps()
-                3 -> tabApk()
-                4 -> tabHavola()
-                5 -> tabLog()
-                6 -> tabAccount()
-                7 -> tabJournal()
-                else -> tabCrypto()
-            }
-        )
+        val view: View = when (p) {
+            0 -> pageHome()
+            1 -> pageProtect()
+            2 -> pageDevice()
+            3 -> pageTrap()
+            else -> pageJournal()
+        }
+        content.addView(view)
+        Ui.restyle(content)
+        val sv = view as? ScrollView
+        if (sv != null && oldY > 0) sv.post { sv.scrollTo(0, oldY) }
         updateStatusLine()
-        if (i == 0) {
-            // removeCallbacks bilan birga — aks holda refresher o'zini ham qayta rejalashtirgani
-            // uchun ikkitadan kutilayotgan chaqiruv to'planib, yangilanish tezlashib ketaveradi.
+        if (p == 3) {
             handler.removeCallbacks(refresher)
             handler.postDelayed(refresher, 3000)
         }
@@ -406,6 +445,135 @@ class MainActivity : Activity() {
         val lastText = if (last != null) "oxirgi hodisa: ${fmt(last.time)}" else "hodisalar yo'q"
         statusLine.text = (if (on) "🟢 Tuzoq yoqilgan" else "⚪ Tuzoq o'chiq") +
             "  ·  $lastText  ·  jami ${events.size}"
+    }
+
+    // ---------------------------------------------------------------- yangi sahifalar
+
+    private val G_APK = "📦 Zararli APK (eng ko'p tarqalgan)"
+    private val G_TG = "✈️ Telegram himoyasi"
+    private val G_LINK = "🔗 Havola, QR va xabar"
+    private val G_CALL = "📞 Qo'ng'iroq va raqam"
+    private val G_APPS = "📱 Josus ilovalar va SMS ruxsati"
+
+    private fun go(page: Int, groupTitle: String?) {
+        if (groupTitle != null) groupState[groupTitle] = true
+        showPage(page)
+    }
+
+    private fun pageTitle(text: String, color: Int): View {
+        val t = tv(text, 22f, color, true)
+        t.setPadding(0, dp(4), 0, dp(10))
+        return t
+    }
+
+    private fun threat(color: Int, title: String, desc: String, defence: String, page: Int, grp: String): View {
+        val d = tv(defence, 12f, color, true)
+        d.setPadding(0, dp(6), 0, 0)
+        val c = card(color, tv(title, 14f, TEXT, true), tv(desc, 12f, MUTED), d)
+        c.setOnClickListener { go(page, grp) }
+        return c
+    }
+
+    private fun pageHome(): View {
+        val items = ArrayList<View>()
+        items.add(DeviceScore.view(this))
+
+        val trapOn = HoneypotService.running
+        val callOn = CallBlock.roleHeld(this)
+        val apkOn = ApkHunter.hasAccess(this)
+        fun line(ok: Boolean, t: String): TextView {
+            val v = tv((if (ok) "✅  " else "⚠️  ") + t, 13f, if (ok) TEXT else AMBER)
+            v.setPadding(0, dp(5), 0, 0)
+            return v
+        }
+        items.add(
+            card(
+                ACC_APK,
+                tv("Himoya holati", 15f, TEXT, true),
+                line(apkOn, if (apkOn) "APK kuzatuvi: Telegram va Yuklamalar papkasi" else "APK kuzatuvi: fayllarga ruxsat kerak (Himoya › APK)"),
+                line(callOn, if (callOn) "Qo'ng'iroq to'sig'i faol" else "Qo'ng'iroq to'sig'i: ruxsat berilmagan (Himoya › Qo'ng'iroq)"),
+                line(trapOn, if (trapOn) "Tuzoq yoqilgan" else "Tuzoq o'chiq (Tuzoq bo'limida yoqing)"),
+                tv(
+                    "Bloklangan qo'ng'iroqlar: ${CallBlock.count(this)}  ·  Yozilgan hujum urinishlari: ${AttemptLog.count(this)}",
+                    12f, MUTED
+                ).also { it.setPadding(0, dp(8), 0, 0) }
+            )
+        )
+
+        items.add(tv("🇺🇿 Hozir O'zbekistonda eng ko'p uchrayotgan hujumlar", 16f, TEXT, true).also { it.setPadding(0, dp(6), 0, dp(8)) })
+        items.add(
+            threat(
+                RED, "1. Zararli APK (Telegram orqali)",
+                "Kiberjinoyatlarning qariyb yarmi shu usulda. \"To'y taklifnomasi\", \"rasmingiz\", \"ta'ziya\" nomli fayl kelib, SMS kodlarni o'qiydi va kartadan pul yechadi. Markaziy bank: 18 830 holat, 79,3 mlrd so'm.",
+                "➜ APK qo'riqchi: faylni ochishdan oldin tekshiradi", 1, G_APK
+            )
+        )
+        items.add(
+            threat(
+                AMBER, "2. Soxta havolalar",
+                "Bank, Payme/Click yoki davlat xizmati nomidan soxta sayt: login, karta va kod so'raydi.",
+                "➜ Havola qo'riqchi: nusxa olingan havolani avtomatik tekshiradi", 1, G_LINK
+            )
+        )
+        items.add(
+            threat(
+                ACC_ILOVALAR, "3. Telegram akkauntni egallash",
+                "Tasdiqlash kodini so'rab akkauntni olishadi, so'ng kontaktlardan qarz so'rashadi. 2 808 holat, 21,9 mlrd so'm.",
+                "➜ Telegram himoyasi: 2FA va seanslar ro'yxati", 1, G_TG
+            )
+        )
+        items.add(
+            threat(
+                ACC_HAVOLA, "4. Telefon orqali aldash",
+                "Bank, prokuratura yoki ichki ishlar nomidan qo'ng'iroq: kod aytdirish, \"xavfsiz hisob\"ga pul o'tkazdirish. 611 holat, 27,7 mlrd so'm.",
+                "➜ Qo'ng'iroq to'sig'i va raqamni tekshirish", 1, G_CALL
+            )
+        )
+        items.add(
+            threat(
+                ACC_LOG, "5. Soxta investitsiya va piramida",
+                "\"Pulingizni tez ikki baravar qilamiz\", soxta treyderlar, mashhur odam bilan reklama (dipfeyk). 1 044 + 1 086 holat.",
+                "➜ Xabar tekshiruvi: va'dali xabarni tahlil qiladi", 1, G_LINK
+            )
+        )
+        items.add(tv("Manba: O'zbekiston Markaziy banki (Cardblock tahlili) va IIV, 2026-yil yanvar–oktabr.", 11f, MUTED))
+        return page(items)
+    }
+
+    private fun pageProtect(): View {
+        val items = ArrayList<View>()
+        items.add(pageTitle("🛡 Himoya", ACC_APK))
+        items.add(group(G_APK, "Taklifnoma/rasm nomli fayl, Telegram va Yuklamalar APK tekshiruvi", true, unwrap(tabApk())))
+        items.add(group(G_TG, "Akkauntni o'g'irlashdan saqlanish ro'yxati", false, TelegramGuard.view(this)))
+        items.add(group(G_LINK, "Havola, QR va shubhali xabar tekshiruvi", false, LinkGuard.view(this), unwrap(tabHavola())))
+        items.add(group(G_CALL, "78 kabi raqamlarni bloklash va raqamni tekshirish", false, CallBlock.view(this)))
+        items.add(group(G_APPS, "SMS o'qiydigan, ekranni kuzatadigan ilovalar", false, unwrap(tabApps())))
+        return page(items)
+    }
+
+    private fun pageDevice(): View {
+        val items = ArrayList<View>()
+        items.add(pageTitle("🧰 Qurilma", ACC_ILOVALAR))
+        items.add(group("🔎 Hujum izlari va hisob xavfsizligi", "Qurilmada xaker izlari, ekran qulfi, parol sizib chiqishi", true, unwrap(tabAccount())))
+        items.add(group("📶 Tarmoq va Wi-Fi", "Soxta Wi-Fi, tarmoqdagi qurilmalar, DNS himoyasi", false, WifiGuard.view(this), unwrap(tabNet())))
+        items.add(group("🔒 Shifrlash va parol", "Xabar/faylni shifrlash, parol kuchini tekshirish", false, unwrap(tabCrypto())))
+        return page(items)
+    }
+
+    private fun pageTrap(): View {
+        val items = ArrayList<View>()
+        items.add(pageTitle("🕸 Tuzoq", ACC_TUZOQ))
+        items.add(unwrap(tabTrap()))
+        items.add(group("🕵️ Hujumchilarni kuzatish", "IP profili, kampaniya aniqlash, hujumlar jurnali (dalil)", false, HunterProfile.view(this), CampaignWatch.view(this), AttemptLog.view(this)))
+        items.add(group("📄 Log tahlili", "Server/tizim logidan hujum izlarini topish", false, unwrap(tabLog())))
+        return page(items)
+    }
+
+    private fun pageJournal(): View {
+        val items = ArrayList<View>()
+        items.add(pageTitle("📋 Jurnal", ACC_JURNAL))
+        items.add(unwrap(tabJournal()))
+        return page(items)
     }
 
     // ---------------------------------------------------------------- 1. Tuzoq
@@ -491,7 +659,7 @@ class MainActivity : Activity() {
         val turningOn = !HoneypotService.running
         if (turningOn) startForegroundService(i) else stopService(i)
         getSharedPreferences("settings", MODE_PRIVATE).edit().putBoolean("trap_enabled", turningOn).apply()
-        handler.postDelayed({ if (current == 0) show(0) }, 700)
+        handler.postDelayed({ if (isOn(0)) show(0) }, 700)
     }
 
     private fun isIgnoringBatteryOptimizations(): Boolean {
@@ -587,7 +755,7 @@ class MainActivity : Activity() {
         items.add(btn("Tahdid bazasini hoziroq yangilash", GRAY) {
             ThreatIntelBlocklist.forceRefresh(this)
             toast("Yangilanmoqda, bir ozdan keyin qayta oching...")
-            handler.postDelayed({ if (current == 1) show(1) }, 6000)
+            handler.postDelayed({ if (isOn(1)) show(1) }, 6000)
         })
         items.add(btn(if (scanning) "Skanerlanmoqda..." else "Tarmoqni skanerlash") { startScan() })
         val found = lastScan
@@ -741,7 +909,7 @@ class MainActivity : Activity() {
                 lastScan = found
                 lastMe = me
                 scanning = false
-                if (current == 1) show(1)
+                if (isOn(1)) show(1)
             }
         }
     }
@@ -940,7 +1108,7 @@ class MainActivity : Activity() {
                 AppFirewall.block(this, a.pkg)
                 toast("\"${a.label}\" uchun DNS so'rovlari bloklandi")
             }
-            if (current == 2) show(2)
+            if (isOn(2)) show(2)
         }
         val fwLp = LinearLayout.LayoutParams(-1, dp(40))
         fwLp.setMargins(0, dp(6), 0, 0)
@@ -982,7 +1150,7 @@ class MainActivity : Activity() {
             runOnUiThread {
                 lastApps = res
                 auditing = false
-                if (current == 2) show(2)
+                if (isOn(2)) show(2)
             }
         }
     }
@@ -1198,14 +1366,14 @@ class MainActivity : Activity() {
                 runOnUiThread {
                     vtBusy = false
                     vtError = "Faylni o'qib bo'lmadi"
-                    if (current == 3) show(3)
+                    if (isOn(3)) show(3)
                 }
                 return@thread
             }
             vtHash = hash
             runOnUiThread {
                 vtStage = "VirusTotal'dan so'ralmoqda..."
-                if (current == 3) show(3)
+                if (isOn(3)) show(3)
             }
             val outcome = VirusTotal.lookup(key, hash)
             runOnUiThread {
@@ -1231,7 +1399,7 @@ class MainActivity : Activity() {
                     }
                     is VtOutcome.Error -> vtError = outcome.message
                 }
-                if (current == 3) show(3)
+                if (isOn(3)) show(3)
             }
         }
     }
@@ -1250,14 +1418,14 @@ class MainActivity : Activity() {
                 runOnUiThread {
                     vtBusy = false
                     vtError = "Yuklab bo'lmadi"
-                    if (current == 3) show(3)
+                    if (isOn(3)) show(3)
                 }
                 return@thread
             }
             val outcome = VirusTotal.pollAnalysis(key, id) { sec ->
                 runOnUiThread {
                     vtStage = "Tekshirilmoqda... (${sec}s)"
-                    if (current == 3) show(3)
+                    if (isOn(3)) show(3)
                 }
             }
             runOnUiThread {
@@ -1280,7 +1448,7 @@ class MainActivity : Activity() {
                     is VtOutcome.Error -> vtError = outcome.message
                     VtOutcome.NotFound -> vtNotFound = true
                 }
-                if (current == 3) show(3)
+                if (isOn(3)) show(3)
             }
         }
     }
@@ -1410,7 +1578,7 @@ class MainActivity : Activity() {
             is VtOutcome.Error -> lkError = outcome.message
             VtOutcome.NotFound -> lkError = "Natija topilmadi"
         }
-        if (current == 4) show(4)
+        if (isOn(4)) show(4)
     }
 
     private fun checkUrl(urlRaw: String) {
@@ -1435,7 +1603,7 @@ class MainActivity : Activity() {
             if (first is VtOutcome.NotFound) {
                 runOnUiThread {
                     lkStage = "Yuborilmoqda..."
-                    if (current == 4) show(4)
+                    if (isOn(4)) show(4)
                 }
                 val id = VirusTotal.submitUrl(key, url)
                 if (id == null) {
@@ -1445,7 +1613,7 @@ class MainActivity : Activity() {
                 val second = VirusTotal.pollAnalysis(key, id) { sec ->
                     runOnUiThread {
                         lkStage = "Tekshirilmoqda... (${sec}s)"
-                        if (current == 4) show(4)
+                        if (isOn(4)) show(4)
                     }
                 }
                 runOnUiThread { finishLinkCheck(second, url) }
@@ -1550,7 +1718,7 @@ class MainActivity : Activity() {
         if (DnsVpnService.running) {
             stopService(Intent(this, DnsVpnService::class.java))
             toast("DNS kuzatuvi o'chirildi")
-            if (current == 0) show(0)
+            if (isOn(0)) show(0)
             return
         }
         val prepareIntent = android.net.VpnService.prepare(this)
@@ -1564,7 +1732,7 @@ class MainActivity : Activity() {
     private fun startDnsMonitor() {
         startService(Intent(this, DnsVpnService::class.java))
         toast("DNS kuzatuvi yoqildi (tajriba)")
-        if (current == 0) show(0)
+        if (isOn(0)) show(0)
     }
 
     private fun processLog(uri: Uri) {
@@ -1589,7 +1757,7 @@ class MainActivity : Activity() {
                     lastLog = result
                     EventLog.add(this, "Log tahlili", 1, "${result.size} ta shubhali IP topildi")
                 }
-                if (current == 5) show(5)
+                if (isOn(5)) show(5)
             }
         }
     }
@@ -1599,24 +1767,7 @@ class MainActivity : Activity() {
     private fun tabAccount(): View {
         val items = ArrayList<View>()
         items.add(tv("🧠 Hisob xavfsizligi", 20f, ACC_HISOB, true))
-        items.add(
-            group(
-                "📱 Qurilma xavfsizligi", "Baho, hujum izlari, Wi-Fi tekshiruvi", true,
-                DeviceScore.view(this), HuntScanner.view(this), WifiGuard.view(this)
-            )
-        )
-        items.add(
-            group(
-                "📞 Firibgarlikdan himoya", "Qo'ng'iroq to'sig'i, raqam va havola tekshiruvi", false,
-                CallBlock.view(this), LinkGuard.view(this)
-            )
-        )
-        items.add(
-            group(
-                "🕵️ Hujumchilarni kuzatish", "IP profili, kampaniya aniqlash va hujumlar jurnali (dalil)", false,
-                HunterProfile.view(this), CampaignWatch.view(this), AttemptLog.view(this)
-            )
-        )
+        items.add(HuntScanner.view(this))
 
         val keyguard = try {
             (getSystemService(KEYGUARD_SERVICE) as? android.app.KeyguardManager)?.isDeviceSecure
@@ -1702,7 +1853,7 @@ class MainActivity : Activity() {
                 runOnUiThread {
                     checkingAccount = false
                     lastBreachResult = result
-                    if (current == 6) show(6)
+                    if (isOn(6)) show(6)
                 }
             }
         })
