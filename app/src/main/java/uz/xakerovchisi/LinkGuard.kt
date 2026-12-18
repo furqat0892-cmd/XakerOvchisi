@@ -57,7 +57,7 @@ object LinkGuard {
             listOf("yutuq", "sovg'a yutib", "g'olib bo'ldingiz", "ovoz bering", "ovoz berish", "premium bepul", "bepul premium", "tekin pul")
         ),
         Cat(
-            ""Do'st" qarz so'rashi (akkaunt buzilgan bo'lishi mumkin)", 2,
+            "Do'st nomidan qarz so'rash (akkaunt buzilgan bo'lishi mumkin)", 2,
             listOf("qarz bera olasanmi", "kartaga pul tashla", "kartangga pul", "shu kartaga o'tkaz", "pul kerak edi", "bir soatga qarz", "pul tashlab tur")
         )
     )
