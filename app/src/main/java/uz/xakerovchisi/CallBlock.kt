@@ -266,6 +266,14 @@ object CallBlock {
         roleBtn.layoutParams = rl
         box.addView(roleBtn)
 
+        // Kontaktdagi raqamlar filtrga faqat shu ruxsat berilsa keladi
+        val contactsBtn = Button(ctx)
+        contactsBtn.text = "Kontaktdagi raqamlarni ham bloklash (ruxsat)"
+        contactsBtn.setOnClickListener {
+            (ctx as? Activity)?.requestPermissions(arrayOf(android.Manifest.permission.READ_CONTACTS), 4712)
+        }
+        box.addView(contactsBtn)
+
         val sw = Switch(ctx)
         sw.text = "To'siq yoqilgan"
         sw.setTextColor(text)
@@ -298,6 +306,9 @@ object CallBlock {
                 status.setTextColor(red)
                 roleBtn.visibility = View.VISIBLE
             }
+            contactsBtn.visibility =
+                if (ctx.checkSelfPermission(android.Manifest.permission.READ_CONTACTS) ==
+                    android.content.pm.PackageManager.PERMISSION_GRANTED) View.GONE else View.VISIBLE
             counter.text = "Bloklangan qo'ng'iroqlar: ${count(ctx)}"
         }
 
@@ -370,6 +381,12 @@ object CallBlock {
         }
         refresh.setOnClickListener { build() }
         build()
+        // Ruxsat oynasidan qaytganda holat o'zi yangilanadi
+        val focus = android.view.ViewTreeObserver.OnWindowFocusChangeListener { has -> if (has) updateStatus() }
+        box.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) { v.viewTreeObserver.addOnWindowFocusChangeListener(focus) }
+            override fun onViewDetachedFromWindow(v: View) { v.viewTreeObserver.removeOnWindowFocusChangeListener(focus) }
+        })
         return box
     }
 
